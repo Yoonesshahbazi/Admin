@@ -79,4 +79,8 @@ export const adminApi = {
   deleteOffer(id) {
     return del(`/manage/offers/${id}/`);
   },
+
+  syncOffers(payload) {
+    return post('/manage/sync/offers/', payload || {});
+  },
 };

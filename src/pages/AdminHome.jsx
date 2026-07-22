@@ -10,18 +10,61 @@ const CARDS = [
   { key: 'publishedReviews', label: 'نظرات منتشرشده', to: '/reviews' },
 ];
 
+function formatSyncedAt(iso) {
+  if (!iso) return 'هنوز همگام‌سازی نشده';
+  try {
+    return new Date(iso).toLocaleString('fa-IR');
+  } catch {
+    return iso;
+  }
+}
+
 export default function AdminHome() {
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
+  const [syncMsg, setSyncMsg] = useState('');
+  const [syncing, setSyncing] = useState(false);
 
-  useEffect(() => {
+  const loadStats = () =>
     adminApi
       .stats()
       .then(setStats)
       .catch((e) => setError(e.message));
+
+  useEffect(() => {
+    loadStats();
   }, []);
 
-  if (error) return <div className="admin-alert">{error}</div>;
+  const onSync = async () => {
+    setSyncing(true);
+    setError('');
+    setSyncMsg('در حال کراول فروشگاه‌ها... این کار ممکن است چند دقیقه طول بکشد.');
+    try {
+      const result = await adminApi.syncOffers({});
+      if (result.status === 'started') {
+        setSyncMsg(result.detail || 'همگام‌سازی در پس‌زمینه شروع شد.');
+        // poll stats a few times
+        for (let i = 0; i < 8; i += 1) {
+          await new Promise((r) => setTimeout(r, 15000));
+          await loadStats();
+        }
+        setSyncMsg('اگر تاریخ همگام‌سازی عوض شد، بروزرسانی تمام شده است.');
+      } else {
+        setSyncMsg(
+          `همگام‌سازی انجام شد: ${result.offerCount ?? result.offer_count ?? 0} قیمت موجود ` +
+            `(upsert=${result.upserted ?? 0}, حذف=${result.deleted ?? 0})`
+        );
+        await loadStats();
+      }
+    } catch (e) {
+      setError(e.message || 'همگام‌سازی ناموفق بود');
+      setSyncMsg('');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  if (error && !stats) return <div className="admin-alert">{error}</div>;
   if (!stats) return <p className="muted">در حال دریافت آمار...</p>;
 
   return (
@@ -31,7 +74,17 @@ export default function AdminHome() {
           <h2>داشبورد</h2>
           <p className="muted">خلاصه وضعیت کاتالوگ و محتوا</p>
         </div>
+        <button type="button" className="btn-accent" onClick={onSync} disabled={syncing}>
+          {syncing ? 'در حال بروزرسانی...' : 'بروزرسانی قیمت‌ها'}
+        </button>
       </div>
+
+      {error && <div className="admin-alert">{error}</div>}
+      {syncMsg && <p className="muted">{syncMsg}</p>}
+      <p className="muted" style={{ marginTop: 0 }}>
+        آخرین همگام‌سازی: {formatSyncedAt(stats.lastSyncedAt)}
+        {stats.syncNote ? ` · ${stats.syncNote}` : ''}
+      </p>
 
       <div className="admin-stats">
         {CARDS.map((c) => (
