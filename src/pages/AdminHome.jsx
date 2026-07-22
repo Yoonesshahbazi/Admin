@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { adminApi } from '../../services/adminApi';
 
 const CARDS = [
-  { key: 'games', label: 'بازی‌ها', to: '/manage/games' },
-  { key: 'stores', label: 'فروشگاه‌ها', to: '/manage/stores' },
-  { key: 'reviews', label: 'نظرات', to: '/manage/reviews' },
-  { key: 'offers', label: 'قیمت‌های موجود', to: '/manage/offers' },
-  { key: 'publishedReviews', label: 'نظرات منتشرشده', to: '/manage/reviews' },
+  { key: 'games', label: 'بازی‌ها', to: '/games' },
+  { key: 'stores', label: 'فروشگاه‌ها', to: '/stores' },
+  { key: 'reviews', label: 'نظرات', to: '/reviews' },
+  { key: 'offers', label: 'قیمت‌های موجود', to: '/offers' },
+  { key: 'publishedReviews', label: 'نظرات منتشرشده', to: '/reviews' },
 ];
 
 export default function AdminHome() {
