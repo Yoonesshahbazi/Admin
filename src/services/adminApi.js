@@ -1,0 +1,82 @@
+import { get, post, put, patch, del, setToken, getToken } from './http';
+
+export const adminApi = {
+  login(username, password) {
+    return post('/manage/auth/login/', { username, password }).then((data) => {
+      setToken(data.token);
+      return data;
+    });
+  },
+
+  logout() {
+    setToken(null);
+  },
+
+  me() {
+    if (!getToken()) return Promise.reject(new Error('no token'));
+    return get('/manage/auth/me/');
+  },
+
+  stats() {
+    return get('/manage/stats/');
+  },
+
+  // Games
+  listGames(params) {
+    return get('/manage/games/', params);
+  },
+  getGame(id) {
+    return get(`/manage/games/${id}/`);
+  },
+  createGame(payload) {
+    return post('/manage/games/', payload);
+  },
+  updateGame(id, payload) {
+    return put(`/manage/games/${id}/`, payload);
+  },
+  deleteGame(id) {
+    return del(`/manage/games/${id}/`);
+  },
+
+  // Stores
+  listStores() {
+    return get('/manage/stores/');
+  },
+  createStore(payload) {
+    return post('/manage/stores/', payload);
+  },
+  updateStore(id, payload) {
+    return put(`/manage/stores/${id}/`, payload);
+  },
+  deleteStore(id) {
+    return del(`/manage/stores/${id}/`);
+  },
+
+  // Reviews
+  listReviews(params) {
+    return get('/manage/reviews/', params);
+  },
+  createReview(payload) {
+    return post('/manage/reviews/', payload);
+  },
+  updateReview(id, payload) {
+    return put(`/manage/reviews/${id}/`, payload);
+  },
+  deleteReview(id) {
+    return del(`/manage/reviews/${id}/`);
+  },
+
+  // Offers (inventory)
+  listOffers(params) {
+    return get('/manage/offers/', params);
+  },
+  createOffer(payload) {
+    return post('/manage/offers/', payload);
+  },
+  updateOffer(id, payload) {
+    return patch(`/manage/offers/${id}/`, payload);
+  },
+  deleteOffer(id) {
+    return del(`/manage/offers/${id}/`);
+  },
+};
