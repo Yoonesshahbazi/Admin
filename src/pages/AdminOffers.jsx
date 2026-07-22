@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { adminApi } from '../../services/adminApi';
-import { api } from '../../services/api';
+import { adminApi } from '../services/adminApi';
+import { api } from '../services/api';
 
 const EMPTY = {
   gameId: '',

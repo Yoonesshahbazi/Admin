@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { adminApi } from '../../services/adminApi';
+import { adminApi } from '../services/adminApi';
 
 const EMPTY = {
   storeId: '',

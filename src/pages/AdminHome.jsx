@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { adminApi } from '../../services/adminApi';
+import { adminApi } from '../services/adminApi';
 
 const CARDS = [
   { key: 'games', label: 'بازی‌ها', to: '/games' },
