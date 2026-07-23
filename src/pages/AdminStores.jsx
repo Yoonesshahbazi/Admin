@@ -8,6 +8,8 @@ const EMPTY = {
   name: '',
   nameFa: '',
   url: '',
+  referralParam: 'ref',
+  referralCode: 'coremega',
   isActive: true,
   crawlerEnabled: true,
   crawlerKey: '',
@@ -21,6 +23,8 @@ function toForm(store) {
     name: store.name || '',
     nameFa: store.nameFa || '',
     url: store.url || '',
+    referralParam: store.referralParam || 'ref',
+    referralCode: store.referralCode || 'coremega',
     isActive: store.isActive !== false,
     crawlerEnabled: store.crawlerEnabled !== false,
     crawlerKey: store.crawlerKey || '',
@@ -81,6 +85,8 @@ export default function AdminStores() {
         name: form.name.trim(),
         nameFa: form.nameFa.trim(),
         url: form.url.trim(),
+        referralParam: (form.referralParam || 'ref').trim(),
+        referralCode: (form.referralCode || '').trim(),
         isActive: form.isActive,
         crawlerEnabled: form.crawlerEnabled,
         crawlerKey: (form.crawlerKey || form.id || '').trim(),
@@ -243,6 +249,22 @@ export default function AdminStores() {
                   value={form.url}
                   onChange={(e) => setField('url', e.target.value)}
                   placeholder="https://"
+                />
+              </label>
+              <label className="admin-field">
+                <span>پارامتر رفرال</span>
+                <input
+                  value={form.referralParam}
+                  onChange={(e) => setField('referralParam', e.target.value)}
+                  placeholder="ref"
+                />
+              </label>
+              <label className="admin-field">
+                <span>کد رفرال</span>
+                <input
+                  value={form.referralCode}
+                  onChange={(e) => setField('referralCode', e.target.value)}
+                  placeholder="coremega"
                 />
               </label>
               <label className="admin-check">

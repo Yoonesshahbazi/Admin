@@ -10,6 +10,7 @@ const CARDS = [
   { key: 'reviews', label: 'نظرات', to: '/reviews' },
   { key: 'offers', label: 'قیمت‌های موجود', to: '/offers' },
   { key: 'publishedReviews', label: 'نظرات منتشرشده', to: '/reviews' },
+  { key: 'outboundClicks7d', label: 'کلیک خروجی ۷روز', to: '/clicks' },
 ];
 
 function formatSyncedAt(iso) {
@@ -95,6 +96,14 @@ export default function AdminHome() {
             <span className="admin-stat-label">{c.label}</span>
           </Link>
         ))}
+        <div className="admin-stat-card">
+          <span className="admin-stat-value">
+            {stats.launchInStock ?? 0}/{stats.launchGames ?? 20}
+          </span>
+          <span className="admin-stat-label">
+            پوشش لانچ ({stats.launchCoverage ?? 0}٪)
+          </span>
+        </div>
       </div>
 
       <div className="admin-quick">
@@ -102,6 +111,9 @@ export default function AdminHome() {
         <div className="admin-quick-row">
           <Link className="btn-accent" to="/synced-games">
             بازی‌های آپدیت‌شده
+          </Link>
+          <Link className="btn-ghost" to="/clicks">
+            کلیک‌های خروجی
           </Link>
           <Link className="btn-ghost" to="/users">
             کاربران

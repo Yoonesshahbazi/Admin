@@ -21,6 +21,10 @@ export const adminApi = {
     return get('/manage/stats/');
   },
 
+  clicksSummary(params) {
+    return get('/manage/clicks/summary/', params);
+  },
+
   // Games
   listGames(params) {
     return get('/manage/games/', params);

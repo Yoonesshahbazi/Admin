@@ -43,6 +43,7 @@ export default function AdminLayout() {
           <NavLink to="/synced-games">بازی‌های آپدیت‌شده</NavLink>
           <NavLink to="/users">کاربران</NavLink>
           <NavLink to="/stores">فروشگاه‌ها</NavLink>
+          <NavLink to="/clicks">کلیک‌ها</NavLink>
           <NavLink to="/reviews">نظرات</NavLink>
           <NavLink to="/offers">قیمت‌ها</NavLink>
         </nav>
