@@ -33,10 +33,20 @@ async function parseResponse(res) {
     }
   }
   if (!res.ok) {
-    const message =
-      (data && typeof data === 'object' && (data.detail || data.message || JSON.stringify(data))) ||
-      res.statusText ||
-      'Request failed';
+    let message = res.statusText || 'Request failed';
+    if (data && typeof data === 'object') {
+      if (data.detail) message = data.detail;
+      else if (data.message) message = data.message;
+      else {
+        const parts = Object.entries(data).map(([k, v]) => {
+          const text = Array.isArray(v) ? v.join(' ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+          return `${k}: ${text}`;
+        });
+        if (parts.length) message = parts.join(' · ');
+      }
+    } else if (typeof data === 'string' && data.trim()) {
+      message = data.slice(0, 280);
+    }
     const err = new Error(typeof message === 'string' ? message : 'Request failed');
     err.status = res.status;
     err.data = data;

@@ -32,7 +32,7 @@ export const adminApi = {
     return post('/manage/games/', payload);
   },
   updateGame(id, payload) {
-    return put(`/manage/games/${id}/`, payload);
+    return patch(`/manage/games/${id}/`, payload);
   },
   deleteGame(id) {
     return del(`/manage/games/${id}/`);
@@ -46,7 +46,7 @@ export const adminApi = {
     return post('/manage/stores/', payload);
   },
   updateStore(id, payload) {
-    return put(`/manage/stores/${id}/`, payload);
+    return patch(`/manage/stores/${id}/`, payload);
   },
   deleteStore(id) {
     return del(`/manage/stores/${id}/`);
@@ -82,6 +82,10 @@ export const adminApi = {
 
   syncOffers(payload) {
     return post('/manage/sync/offers/', payload || {});
+  },
+
+  listCapacities() {
+    return get('/capacities/');
   },
 
   // End-users (registered customers)

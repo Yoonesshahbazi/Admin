@@ -26,6 +26,7 @@ export default function AdminStores() {
   const [form, setForm] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [success, setSuccess] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -60,6 +61,7 @@ export default function AdminStores() {
     e.preventDefault();
     setBusy(true);
     setError('');
+    setSuccess('');
     try {
       const payload = {
         name: form.name.trim(),
@@ -68,14 +70,15 @@ export default function AdminStores() {
         isActive: form.isActive,
       };
       if (editingId) {
-        await adminApi.updateStore(editingId, { ...payload, id: editingId });
+        await adminApi.updateStore(editingId, payload);
       } else {
         await adminApi.createStore({ ...payload, id: form.id.trim() });
       }
+      setSuccess(editingId ? 'فروشگاه ذخیره شد.' : 'فروشگاه با موفقیت اضافه شد.');
       closeForm();
       await load();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'ذخیره ناموفق بود');
     } finally {
       setBusy(false);
     }
@@ -106,6 +109,7 @@ export default function AdminStores() {
       </div>
 
       {error && <div className="admin-alert">{error}</div>}
+      {success && <p className="muted">{success}</p>}
 
       {loading ? (
         <p className="muted">در حال بارگذاری...</p>

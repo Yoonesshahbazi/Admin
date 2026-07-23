@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
-import { api } from '../services/api';
 
 const EMPTY = {
   gameId: '',
@@ -31,12 +30,13 @@ export default function AdminOffers() {
   const [form, setForm] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [success, setSuccess] = useState('');
 
   const loadMeta = useCallback(async () => {
     const [g, s, c] = await Promise.all([
       adminApi.listGames(),
       adminApi.listStores(),
-      api.getCapacities(),
+      adminApi.listCapacities(),
     ]);
     setGames(Array.isArray(g) ? g : g.results || []);
     setStores(Array.isArray(s) ? s : s.results || []);
@@ -96,6 +96,7 @@ export default function AdminOffers() {
     e.preventDefault();
     setBusy(true);
     setError('');
+    setSuccess('');
     try {
       const payload = {
         gameId: form.gameId,
@@ -108,10 +109,11 @@ export default function AdminOffers() {
       };
       if (editingId) await adminApi.updateOffer(editingId, payload);
       else await adminApi.createOffer(payload);
+      setSuccess(editingId ? 'قیمت ذخیره شد.' : 'قیمت با موفقیت اضافه شد.');
       closeForm();
       await load();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'ذخیره ناموفق بود');
     } finally {
       setBusy(false);
     }
@@ -169,6 +171,7 @@ export default function AdminOffers() {
       </div>
 
       {error && <div className="admin-alert">{error}</div>}
+      {success && <p className="muted">{success}</p>}
 
       {loading ? (
         <p className="muted">در حال بارگذاری...</p>

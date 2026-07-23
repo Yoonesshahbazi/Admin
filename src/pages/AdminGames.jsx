@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
+import { mediaUrl } from '../utils/media';
 
 const EMPTY = {
   id: '',
@@ -66,6 +67,7 @@ export default function AdminGames() {
   const [form, setForm] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [success, setSuccess] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -103,14 +105,16 @@ export default function AdminGames() {
     e.preventDefault();
     setBusy(true);
     setError('');
+    setSuccess('');
     try {
       const payload = toPayload(form, !editingId);
-      if (editingId) await adminApi.updateGame(editingId, { ...payload, id: editingId });
+      if (editingId) await adminApi.updateGame(editingId, payload);
       else await adminApi.createGame(payload);
+      setSuccess(editingId ? 'بازی ذخیره شد.' : 'بازی با موفقیت اضافه شد.');
       closeForm();
       await load();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'ذخیره ناموفق بود');
     } finally {
       setBusy(false);
     }
@@ -157,6 +161,7 @@ export default function AdminGames() {
       </div>
 
       {error && <div className="admin-alert">{error}</div>}
+      {success && <p className="muted">{success}</p>}
 
       {loading ? (
         <p className="muted">در حال بارگذاری...</p>
@@ -178,7 +183,15 @@ export default function AdminGames() {
                 <tr key={g.id}>
                   <td>
                     {g.cover ? (
-                      <img src={g.cover} alt="" className="admin-thumb" />
+                      <img
+                        src={mediaUrl(g.cover)}
+                        alt=""
+                        className="admin-thumb"
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
                     ) : (
                       <span className="muted">—</span>
                     )}
@@ -293,7 +306,16 @@ export default function AdminGames() {
                 <input
                   value={form.cover}
                   onChange={(e) => setField('cover', e.target.value)}
+                  placeholder="/covers/ps-example.jpg یا https://..."
                 />
+                {form.cover && (
+                  <img
+                    src={mediaUrl(form.cover)}
+                    alt=""
+                    className="admin-thumb"
+                    style={{ marginTop: 8 }}
+                  />
+                )}
               </label>
               <label className="admin-field">
                 <span>بنر (مسیر/URL)</span>
