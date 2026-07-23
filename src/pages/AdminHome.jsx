@@ -4,6 +4,8 @@ import { adminApi } from '../services/adminApi';
 
 const CARDS = [
   { key: 'games', label: 'بازی‌ها', to: '/games' },
+  { key: 'syncedGames', label: 'بازی‌های آپدیت‌شده', to: '/synced-games' },
+  { key: 'users', label: 'کاربران', to: '/users' },
   { key: 'stores', label: 'فروشگاه‌ها', to: '/stores' },
   { key: 'reviews', label: 'نظرات', to: '/reviews' },
   { key: 'offers', label: 'قیمت‌های موجود', to: '/offers' },
@@ -98,7 +100,13 @@ export default function AdminHome() {
       <div className="admin-quick">
         <h3>دسترسی سریع</h3>
         <div className="admin-quick-row">
-          <Link className="btn-accent" to="/games">
+          <Link className="btn-accent" to="/synced-games">
+            بازی‌های آپدیت‌شده
+          </Link>
+          <Link className="btn-ghost" to="/users">
+            کاربران
+          </Link>
+          <Link className="btn-ghost" to="/games">
             مدیریت بازی‌ها
           </Link>
           <Link className="btn-ghost" to="/stores">

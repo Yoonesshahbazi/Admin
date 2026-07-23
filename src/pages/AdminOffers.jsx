@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
 import { api } from '../services/api';
 
@@ -18,11 +19,12 @@ function formatPrice(n) {
 }
 
 export default function AdminOffers() {
+  const [params] = useSearchParams();
   const [items, setItems] = useState([]);
   const [games, setGames] = useState([]);
   const [stores, setStores] = useState([]);
   const [capacities, setCapacities] = useState([]);
-  const [gameFilter, setGameFilter] = useState('');
+  const [gameFilter, setGameFilter] = useState(params.get('game') || '');
   const [storeFilter, setStoreFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

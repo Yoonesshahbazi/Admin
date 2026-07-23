@@ -7,6 +7,8 @@ import AdminGames from './pages/AdminGames';
 import AdminStores from './pages/AdminStores';
 import AdminReviews from './pages/AdminReviews';
 import AdminOffers from './pages/AdminOffers';
+import AdminUsers from './pages/AdminUsers';
+import AdminSyncedGames from './pages/AdminSyncedGames';
 import './index.css';
 import './admin.css';
 
@@ -26,6 +28,8 @@ export default function App() {
           >
             <Route index element={<AdminHome />} />
             <Route path="games" element={<AdminGames />} />
+            <Route path="synced-games" element={<AdminSyncedGames />} />
+            <Route path="users" element={<AdminUsers />} />
             <Route path="stores" element={<AdminStores />} />
             <Route path="reviews" element={<AdminReviews />} />
             <Route path="offers" element={<AdminOffers />} />

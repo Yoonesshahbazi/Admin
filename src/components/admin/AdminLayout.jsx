@@ -40,13 +40,15 @@ export default function AdminLayout() {
             داشبورد
           </NavLink>
           <NavLink to="/games">بازی‌ها</NavLink>
+          <NavLink to="/synced-games">بازی‌های آپدیت‌شده</NavLink>
+          <NavLink to="/users">کاربران</NavLink>
           <NavLink to="/stores">فروشگاه‌ها</NavLink>
           <NavLink to="/reviews">نظرات</NavLink>
           <NavLink to="/offers">قیمت‌ها</NavLink>
         </nav>
 
         <div className="admin-sidebar-foot">
-          <a href="https://coremega-psi.vercel.app" className="admin-link-muted">
+          <a href="https://coremega-front.vercel.app" className="admin-link-muted">
             ← بازگشت به سایت
           </a>
           <button type="button" className="btn-ghost" onClick={onLogout}>

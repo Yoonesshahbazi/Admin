@@ -83,4 +83,17 @@ export const adminApi = {
   syncOffers(payload) {
     return post('/manage/sync/offers/', payload || {});
   },
+
+  // End-users (registered customers)
+  listUsers(params) {
+    return get('/manage/users/', params);
+  },
+  refreshUserToken(id) {
+    return post(`/manage/users/${id}/refresh-token/`, {});
+  },
+
+  // Games updated by crawler
+  listSyncedGames(params) {
+    return get('/manage/synced-games/', params);
+  },
 };
