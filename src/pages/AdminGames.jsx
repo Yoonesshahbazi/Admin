@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
 import { mediaUrl } from '../utils/media';
+import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
+import Pagination from '../components/Pagination';
 
 const EMPTY = {
   id: '',
@@ -60,6 +62,8 @@ function toPayload(form, isCreate) {
 
 export default function AdminGames() {
   const [items, setItems] = useState([]);
+  const [count, setCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [consoleFilter, setConsoleFilter] = useState('all');
   const [loading, setLoading] = useState(true);
@@ -69,6 +73,10 @@ export default function AdminGames() {
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState('');
 
+  useEffect(() => {
+    setPage(1);
+  }, [q, consoleFilter]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -76,14 +84,18 @@ export default function AdminGames() {
       const data = await adminApi.listGames({
         q: q.trim() || undefined,
         console: consoleFilter,
+        page,
+        page_size: ADMIN_PAGE_SIZE,
       });
-      setItems(Array.isArray(data) ? data : data.results || []);
+      const { results, count: total } = unwrapList(data);
+      setItems(results);
+      setCount(total);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [q, consoleFilter]);
+  }, [q, consoleFilter, page]);
 
   useEffect(() => {
     load();
@@ -137,7 +149,7 @@ export default function AdminGames() {
       <div className="admin-page-head">
         <div>
           <h2>بازی‌ها</h2>
-          <p className="muted">{items.length} بازی در کاتالوگ</p>
+          <p className="muted">{count} بازی در کاتالوگ</p>
         </div>
         <button type="button" className="btn-accent" onClick={openCreate}>
           بازی جدید
@@ -166,61 +178,69 @@ export default function AdminGames() {
       {loading ? (
         <p className="muted">در حال بارگذاری...</p>
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>کاور</th>
-                <th>شناسه</th>
-                <th>عنوان</th>
-                <th>کنسول</th>
-                <th>ویژه</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((g) => (
-                <tr key={g.id}>
-                  <td>
-                    {g.cover ? (
-                      <img
-                        src={mediaUrl(g.cover)}
-                        alt=""
-                        className="admin-thumb"
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
-                  </td>
-                  <td>
-                    <code>{g.id}</code>
-                  </td>
-                  <td>
-                    <strong>{g.titleFa || g.title}</strong>
-                    <div className="muted small">{g.title}</div>
-                  </td>
-                  <td>{g.console === 'xbox' ? 'Xbox' : 'PS'}</td>
-                  <td>
-                    {g.featured && <span className="admin-badge">بنر</span>}
-                    {g.trending && <span className="admin-badge soft">ترند</span>}
-                  </td>
-                  <td className="admin-actions">
-                    <button type="button" className="btn-ghost" onClick={() => openEdit(g)}>
-                      ویرایش
-                    </button>
-                    <button type="button" className="btn-danger" onClick={() => onDelete(g.id)}>
-                      حذف
-                    </button>
-                  </td>
+        <>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>کاور</th>
+                  <th>شناسه</th>
+                  <th>عنوان</th>
+                  <th>کنسول</th>
+                  <th>ویژه</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {items.map((g) => (
+                  <tr key={g.id}>
+                    <td>
+                      {g.cover ? (
+                        <img
+                          src={mediaUrl(g.cover)}
+                          alt=""
+                          className="admin-thumb"
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                    <td>
+                      <code>{g.id}</code>
+                    </td>
+                    <td>
+                      <strong>{g.titleFa || g.title}</strong>
+                      <div className="muted small">{g.title}</div>
+                    </td>
+                    <td>{g.console === 'xbox' ? 'Xbox' : 'PS'}</td>
+                    <td>
+                      {g.featured && <span className="admin-badge">بنر</span>}
+                      {g.trending && <span className="admin-badge soft">ترند</span>}
+                    </td>
+                    <td className="admin-actions">
+                      <button type="button" className="btn-ghost" onClick={() => openEdit(g)}>
+                        ویرایش
+                      </button>
+                      <button type="button" className="btn-danger" onClick={() => onDelete(g.id)}>
+                        حذف
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            page={page}
+            count={count}
+            pageSize={ADMIN_PAGE_SIZE}
+            onChange={setPage}
+          />
+        </>
       )}
 
       {form && (

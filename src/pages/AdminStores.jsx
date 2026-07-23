@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
+import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
+import Pagination from '../components/Pagination';
 
 const EMPTY = {
   id: '',
@@ -7,6 +9,10 @@ const EMPTY = {
   nameFa: '',
   url: '',
   isActive: true,
+  crawlerEnabled: true,
+  crawlerKey: '',
+  apiBaseUrl: '',
+  originUrl: '',
 };
 
 function toForm(store) {
@@ -16,11 +22,17 @@ function toForm(store) {
     nameFa: store.nameFa || '',
     url: store.url || '',
     isActive: store.isActive !== false,
+    crawlerEnabled: store.crawlerEnabled !== false,
+    crawlerKey: store.crawlerKey || '',
+    apiBaseUrl: store.apiBaseUrl || '',
+    originUrl: store.originUrl || '',
   };
 }
 
 export default function AdminStores() {
   const [items, setItems] = useState([]);
+  const [count, setCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [form, setForm] = useState(null);
@@ -32,14 +44,16 @@ export default function AdminStores() {
     setLoading(true);
     setError('');
     try {
-      const data = await adminApi.listStores();
-      setItems(Array.isArray(data) ? data : data.results || []);
+      const data = await adminApi.listStores({ page, page_size: ADMIN_PAGE_SIZE });
+      const { results, count: total } = unwrapList(data);
+      setItems(results);
+      setCount(total);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     load();
@@ -68,6 +82,10 @@ export default function AdminStores() {
         nameFa: form.nameFa.trim(),
         url: form.url.trim(),
         isActive: form.isActive,
+        crawlerEnabled: form.crawlerEnabled,
+        crawlerKey: (form.crawlerKey || form.id || '').trim(),
+        apiBaseUrl: form.apiBaseUrl.trim(),
+        originUrl: form.originUrl.trim(),
       };
       if (editingId) {
         await adminApi.updateStore(editingId, payload);
@@ -101,7 +119,7 @@ export default function AdminStores() {
       <div className="admin-page-head">
         <div>
           <h2>فروشگاه‌ها</h2>
-          <p className="muted">{items.length} فروشگاه</p>
+          <p className="muted">{count} فروشگاه</p>
         </div>
         <button type="button" className="btn-accent" onClick={openCreate}>
           فروشگاه جدید
@@ -114,56 +132,67 @@ export default function AdminStores() {
       {loading ? (
         <p className="muted">در حال بارگذاری...</p>
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>شناسه</th>
-                <th>نام</th>
-                <th>آدرس</th>
-                <th>وضعیت</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <code>{s.id}</code>
-                  </td>
-                  <td>
-                    <strong>{s.nameFa || s.name}</strong>
-                    <div className="muted small">{s.name}</div>
-                  </td>
-                  <td>
-                    {s.url ? (
-                      <a href={s.url} target="_blank" rel="noreferrer" className="admin-ext">
-                        لینک
-                      </a>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td>
-                    {s.isActive ? (
-                      <span className="admin-badge">فعال</span>
-                    ) : (
-                      <span className="admin-badge soft">غیرفعال</span>
-                    )}
-                  </td>
-                  <td className="admin-actions">
-                    <button type="button" className="btn-ghost" onClick={() => openEdit(s)}>
-                      ویرایش
-                    </button>
-                    <button type="button" className="btn-danger" onClick={() => onDelete(s.id)}>
-                      حذف
-                    </button>
-                  </td>
+        <>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>شناسه</th>
+                  <th>نام</th>
+                  <th>آدرس</th>
+                  <th>وضعیت</th>
+                  <th>کراولر</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {items.map((s) => (
+                  <tr key={s.id}>
+                    <td>
+                      <code>{s.id}</code>
+                    </td>
+                    <td>
+                      <strong>{s.nameFa || s.name}</strong>
+                      <div className="muted small">{s.name}</div>
+                    </td>
+                    <td>
+                      {s.url ? (
+                        <a href={s.url} target="_blank" rel="noreferrer" className="admin-ext">
+                          لینک
+                        </a>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>
+                      {s.isActive ? (
+                        <span className="admin-badge">فعال</span>
+                      ) : (
+                        <span className="admin-badge soft">غیرفعال</span>
+                      )}
+                    </td>
+                    <td>
+                      {s.crawlerEnabled !== false ? (
+                        <span className="admin-badge">کرون</span>
+                      ) : (
+                        <span className="admin-badge soft">خاموش</span>
+                      )}
+                    </td>
+                    <td className="admin-actions">
+                      <button type="button" className="btn-ghost" onClick={() => openEdit(s)}>
+                        ویرایش
+                      </button>
+                      <button type="button" className="btn-danger" onClick={() => onDelete(s.id)}>
+                        حذف
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={page} count={count} pageSize={ADMIN_PAGE_SIZE} onChange={setPage} />
+        </>
       )}
 
       {form && (
@@ -223,6 +252,38 @@ export default function AdminStores() {
                   onChange={(e) => setField('isActive', e.target.checked)}
                 />
                 فروشگاه فعال
+              </label>
+              <label className="admin-check">
+                <input
+                  type="checkbox"
+                  checked={form.crawlerEnabled}
+                  onChange={(e) => setField('crawlerEnabled', e.target.checked)}
+                />
+                عضویت در کراولر / کرون (بازی و ظرفیت‌ها)
+              </label>
+              <label className="admin-field">
+                <span>کلید کراولر</span>
+                <input
+                  value={form.crawlerKey}
+                  onChange={(e) => setField('crawlerKey', e.target.value)}
+                  placeholder="خالی = همان شناسه فروشگاه"
+                />
+              </label>
+              <label className="admin-field">
+                <span>Origin فروشگاه</span>
+                <input
+                  value={form.originUrl}
+                  onChange={(e) => setField('originUrl', e.target.value)}
+                  placeholder="https://example.com"
+                />
+              </label>
+              <label className="admin-field full">
+                <span>API جستجو (اختیاری)</span>
+                <input
+                  value={form.apiBaseUrl}
+                  onChange={(e) => setField('apiBaseUrl', e.target.value)}
+                  placeholder="https://…/wp-json/wp/v2/product"
+                />
               </label>
             </div>
 

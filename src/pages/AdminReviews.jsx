@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
+import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
+import Pagination from '../components/Pagination';
 
 const EMPTY = {
   storeId: '',
@@ -12,6 +14,8 @@ const EMPTY = {
 
 export default function AdminReviews() {
   const [items, setItems] = useState([]);
+  const [count, setCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [stores, setStores] = useState([]);
   const [storeFilter, setStoreFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -20,22 +24,30 @@ export default function AdminReviews() {
   const [editingId, setEditingId] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    setPage(1);
+  }, [storeFilter]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
+      const query = { page, page_size: ADMIN_PAGE_SIZE };
+      if (storeFilter) query.store = storeFilter;
       const [reviews, storeList] = await Promise.all([
-        adminApi.listReviews(storeFilter ? { store: storeFilter } : undefined),
-        adminApi.listStores(),
+        adminApi.listReviews(query),
+        adminApi.listStores({ page_size: 500 }),
       ]);
-      setItems(Array.isArray(reviews) ? reviews : reviews.results || []);
-      setStores(Array.isArray(storeList) ? storeList : storeList.results || []);
+      const { results, count: total } = unwrapList(reviews);
+      setItems(results);
+      setCount(total);
+      setStores(unwrapList(storeList).results);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [storeFilter]);
+  }, [storeFilter, page]);
 
   useEffect(() => {
     load();
@@ -104,7 +116,7 @@ export default function AdminReviews() {
       <div className="admin-page-head">
         <div>
           <h2>نظرات فروشگاه‌ها</h2>
-          <p className="muted">{items.length} نظر</p>
+          <p className="muted">{count} نظر</p>
         </div>
         <button type="button" className="btn-accent" onClick={openCreate} disabled={!stores.length}>
           نظر جدید
@@ -130,48 +142,51 @@ export default function AdminReviews() {
       {loading ? (
         <p className="muted">در حال بارگذاری...</p>
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>فروشگاه</th>
-                <th>نویسنده</th>
-                <th>امتیاز</th>
-                <th>متن</th>
-                <th>وضعیت</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((r) => (
-                <tr key={r.id}>
-                  <td>{r.storeName || r.storeId}</td>
-                  <td>
-                    <strong>{r.author}</strong>
-                    {r.date && <div className="muted small">{r.date}</div>}
-                  </td>
-                  <td>{r.rating}/5</td>
-                  <td className="admin-clip">{r.text}</td>
-                  <td>
-                    {r.isPublished ? (
-                      <span className="admin-badge">منتشر</span>
-                    ) : (
-                      <span className="admin-badge soft">پیش‌نویس</span>
-                    )}
-                  </td>
-                  <td className="admin-actions">
-                    <button type="button" className="btn-ghost" onClick={() => openEdit(r)}>
-                      ویرایش
-                    </button>
-                    <button type="button" className="btn-danger" onClick={() => onDelete(r.id)}>
-                      حذف
-                    </button>
-                  </td>
+        <>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>فروشگاه</th>
+                  <th>نویسنده</th>
+                  <th>امتیاز</th>
+                  <th>متن</th>
+                  <th>وضعیت</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {items.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.storeName || r.storeId}</td>
+                    <td>
+                      <strong>{r.author}</strong>
+                      {r.date && <div className="muted small">{r.date}</div>}
+                    </td>
+                    <td>{r.rating}/5</td>
+                    <td className="admin-clip">{r.text}</td>
+                    <td>
+                      {r.isPublished ? (
+                        <span className="admin-badge">منتشر</span>
+                      ) : (
+                        <span className="admin-badge soft">پیش‌نویس</span>
+                      )}
+                    </td>
+                    <td className="admin-actions">
+                      <button type="button" className="btn-ghost" onClick={() => openEdit(r)}>
+                        ویرایش
+                      </button>
+                      <button type="button" className="btn-danger" onClick={() => onDelete(r.id)}>
+                        حذف
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={page} count={count} pageSize={ADMIN_PAGE_SIZE} onChange={setPage} />
+        </>
       )}
 
       {form && (

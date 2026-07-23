@@ -39,8 +39,8 @@ export const adminApi = {
   },
 
   // Stores
-  listStores() {
-    return get('/manage/stores/');
+  listStores(params) {
+    return get('/manage/stores/', params);
   },
   createStore(payload) {
     return post('/manage/stores/', payload);

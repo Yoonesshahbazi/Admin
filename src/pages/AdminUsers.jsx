@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
+import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
+import Pagination from '../components/Pagination';
 
 function formatDate(iso) {
   if (!iso) return '—';
@@ -12,12 +14,18 @@ function formatDate(iso) {
 
 export default function AdminUsers() {
   const [items, setItems] = useState([]);
+  const [count, setCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [includeStaff, setIncludeStaff] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, includeStaff]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -26,14 +34,18 @@ export default function AdminUsers() {
       const data = await adminApi.listUsers({
         q: q.trim() || undefined,
         includeStaff: includeStaff ? '1' : undefined,
+        page,
+        page_size: ADMIN_PAGE_SIZE,
       });
-      setItems(Array.isArray(data) ? data : data.results || []);
+      const { results, count: total } = unwrapList(data);
+      setItems(results);
+      setCount(total);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [q, includeStaff]);
+  }, [q, includeStaff, page]);
 
   useEffect(() => {
     load();
@@ -102,69 +114,72 @@ export default function AdminUsers() {
       {loading ? (
         <p className="muted">در حال دریافت کاربران...</p>
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>شناسه</th>
-                <th>نام کاربری</th>
-                <th>نام</th>
-                <th>تلفن</th>
-                <th>توکن</th>
-                <th>عضویت</th>
-                <th>آخرین ورود</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.length === 0 && (
+        <>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
                 <tr>
-                  <td colSpan={8} className="muted">
-                    کاربری یافت نشد.
-                  </td>
+                  <th>شناسه</th>
+                  <th>نام کاربری</th>
+                  <th>نام</th>
+                  <th>تلفن</th>
+                  <th>توکن</th>
+                  <th>عضویت</th>
+                  <th>آخرین ورود</th>
+                  <th></th>
                 </tr>
-              )}
-              {items.map((u) => (
-                <tr key={u.id}>
-                  <td>{u.id}</td>
-                  <td>
-                    <strong>{u.username}</strong>
-                    {u.isStaff && <span className="muted"> · staff</span>}
-                  </td>
-                  <td>
-                    {[u.firstName, u.lastName].filter(Boolean).join(' ') || '—'}
-                  </td>
-                  <td dir="ltr">{u.phone || '—'}</td>
-                  <td>
-                    <code title={u.token}>{u.token ? `${u.token.slice(0, 12)}…` : '—'}</code>
-                    {u.token && (
+              </thead>
+              <tbody>
+                {items.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="muted">
+                      کاربری یافت نشد.
+                    </td>
+                  </tr>
+                )}
+                {items.map((u) => (
+                  <tr key={u.id}>
+                    <td>{u.id}</td>
+                    <td>
+                      <strong>{u.username}</strong>
+                      {u.isStaff && <span className="muted"> · staff</span>}
+                    </td>
+                    <td>
+                      {[u.firstName, u.lastName].filter(Boolean).join(' ') || '—'}
+                    </td>
+                    <td dir="ltr">{u.phone || '—'}</td>
+                    <td>
+                      <code title={u.token}>{u.token ? `${u.token.slice(0, 12)}…` : '—'}</code>
+                      {u.token && (
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          style={{ marginRight: 6 }}
+                          onClick={() => copyToken(u.token)}
+                        >
+                          کپی
+                        </button>
+                      )}
+                    </td>
+                    <td>{formatDate(u.dateJoined)}</td>
+                    <td>{formatDate(u.lastLogin)}</td>
+                    <td>
                       <button
                         type="button"
-                        className="btn-ghost"
-                        style={{ marginRight: 6 }}
-                        onClick={() => copyToken(u.token)}
+                        className="btn-accent"
+                        disabled={busyId === u.id}
+                        onClick={() => refreshToken(u)}
                       >
-                        کپی
+                        {busyId === u.id ? '...' : 'به‌روز توکن'}
                       </button>
-                    )}
-                  </td>
-                  <td>{formatDate(u.dateJoined)}</td>
-                  <td>{formatDate(u.lastLogin)}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn-accent"
-                      disabled={busyId === u.id}
-                      onClick={() => refreshToken(u)}
-                    >
-                      {busyId === u.id ? '...' : 'به‌روز توکن'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={page} count={count} pageSize={ADMIN_PAGE_SIZE} onChange={setPage} />
+        </>
       )}
     </div>
   );

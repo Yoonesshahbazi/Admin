@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
+import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
+import Pagination from '../components/Pagination';
 
 function formatDate(iso) {
   if (!iso) return '—';
@@ -13,12 +15,18 @@ function formatDate(iso) {
 
 export default function AdminSyncedGames() {
   const [items, setItems] = useState([]);
+  const [count, setCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [consoleFilter, setConsoleFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, consoleFilter]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -27,14 +35,18 @@ export default function AdminSyncedGames() {
       const data = await adminApi.listSyncedGames({
         q: q.trim() || undefined,
         console: consoleFilter,
+        page,
+        page_size: ADMIN_PAGE_SIZE,
       });
-      setItems(Array.isArray(data) ? data : data.results || []);
+      const { results, count: total } = unwrapList(data);
+      setItems(results);
+      setCount(total);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [q, consoleFilter]);
+  }, [q, consoleFilter, page]);
 
   useEffect(() => {
     load();
@@ -87,7 +99,7 @@ export default function AdminSyncedGames() {
           <option value="playstation">PlayStation</option>
           <option value="xbox">Xbox</option>
         </select>
-        <span className="muted">{items.length} بازی</span>
+        <span className="muted">{count} بازی</span>
       </div>
 
       {error && <div className="admin-alert">{error}</div>}
@@ -96,53 +108,56 @@ export default function AdminSyncedGames() {
       {loading ? (
         <p className="muted">در حال دریافت لیست...</p>
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>بازی</th>
-                <th>کنسول</th>
-                <th>فروشگاه‌ها</th>
-                <th>ظرفیت‌ها</th>
-                <th>تعداد قیمت</th>
-                <th>آخرین آپدیت کراول</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.length === 0 && (
+        <>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
                 <tr>
-                  <td colSpan={7} className="muted">
-                    هنوز بازی آپدیت‌شده‌ای نیست. همگام‌سازی را اجرا کنید.
-                  </td>
+                  <th>بازی</th>
+                  <th>کنسول</th>
+                  <th>فروشگاه‌ها</th>
+                  <th>ظرفیت‌ها</th>
+                  <th>تعداد قیمت</th>
+                  <th>آخرین آپدیت کراول</th>
+                  <th></th>
                 </tr>
-              )}
-              {items.map((g) => (
-                <tr key={g.id}>
-                  <td>
-                    <strong>{g.titleFa || g.title}</strong>
-                    <div className="muted" style={{ fontSize: '0.85rem' }}>
-                      {g.title} · <code>{g.id}</code>
-                    </div>
-                  </td>
-                  <td>{g.console === 'xbox' ? 'Xbox' : 'PS'}</td>
-                  <td>{(g.stores || []).join('، ') || '—'}</td>
-                  <td>{(g.capacities || []).map((c) => `c${c}`).join('، ') || '—'}</td>
-                  <td>
-                    {g.offerCount ?? 0}
-                    <span className="muted"> · {g.storeCount ?? 0} فروشگاه</span>
-                  </td>
-                  <td>{formatDate(g.lastSyncedAt)}</td>
-                  <td>
-                    <Link className="btn-ghost" to={`/offers?game=${encodeURIComponent(g.id)}`}>
-                      قیمت‌ها
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {items.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="muted">
+                      هنوز بازی آپدیت‌شده‌ای نیست. همگام‌سازی را اجرا کنید.
+                    </td>
+                  </tr>
+                )}
+                {items.map((g) => (
+                  <tr key={g.id}>
+                    <td>
+                      <strong>{g.titleFa || g.title}</strong>
+                      <div className="muted" style={{ fontSize: '0.85rem' }}>
+                        {g.title} · <code>{g.id}</code>
+                      </div>
+                    </td>
+                    <td>{g.console === 'xbox' ? 'Xbox' : 'PS'}</td>
+                    <td>{(g.stores || []).join('، ') || '—'}</td>
+                    <td>{(g.capacities || []).map((c) => `c${c}`).join('، ') || '—'}</td>
+                    <td>
+                      {g.offerCount ?? 0}
+                      <span className="muted"> · {g.storeCount ?? 0} فروشگاه</span>
+                    </td>
+                    <td>{formatDate(g.lastSyncedAt)}</td>
+                    <td>
+                      <Link className="btn-ghost" to={`/offers?game=${encodeURIComponent(g.id)}`}>
+                        قیمت‌ها
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={page} count={count} pageSize={ADMIN_PAGE_SIZE} onChange={setPage} />
+        </>
       )}
     </div>
   );

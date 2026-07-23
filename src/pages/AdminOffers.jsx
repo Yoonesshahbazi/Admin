@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
+import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
+import Pagination from '../components/Pagination';
 
 const EMPTY = {
   gameId: '',
@@ -20,6 +22,8 @@ function formatPrice(n) {
 export default function AdminOffers() {
   const [params] = useSearchParams();
   const [items, setItems] = useState([]);
+  const [count, setCount] = useState(0);
+  const [page, setPage] = useState(1);
   const [games, setGames] = useState([]);
   const [stores, setStores] = useState([]);
   const [capacities, setCapacities] = useState([]);
@@ -34,30 +38,36 @@ export default function AdminOffers() {
 
   const loadMeta = useCallback(async () => {
     const [g, s, c] = await Promise.all([
-      adminApi.listGames(),
-      adminApi.listStores(),
+      adminApi.listGames({ page_size: 500 }),
+      adminApi.listStores({ page_size: 500 }),
       adminApi.listCapacities(),
     ]);
-    setGames(Array.isArray(g) ? g : g.results || []);
-    setStores(Array.isArray(s) ? s : s.results || []);
+    setGames(unwrapList(g).results);
+    setStores(unwrapList(s).results);
     setCapacities(Array.isArray(c) ? c : c.results || []);
   }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [gameFilter, storeFilter]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const params = {};
-      if (gameFilter) params.game = gameFilter;
-      if (storeFilter) params.store = storeFilter;
-      const data = await adminApi.listOffers(params);
-      setItems(Array.isArray(data) ? data : data.results || []);
+      const query = { page, page_size: ADMIN_PAGE_SIZE };
+      if (gameFilter) query.game = gameFilter;
+      if (storeFilter) query.store = storeFilter;
+      const data = await adminApi.listOffers(query);
+      const { results, count: total } = unwrapList(data);
+      setItems(results);
+      setCount(total);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [gameFilter, storeFilter]);
+  }, [gameFilter, storeFilter, page]);
 
   useEffect(() => {
     loadMeta().catch((e) => setError(e.message));
@@ -136,7 +146,7 @@ export default function AdminOffers() {
       <div className="admin-page-head">
         <div>
           <h2>قیمت‌ها / موجودی</h2>
-          <p className="muted">{items.length} رکورد</p>
+          <p className="muted">{count} رکورد</p>
         </div>
         <button
           type="button"
@@ -176,45 +186,48 @@ export default function AdminOffers() {
       {loading ? (
         <p className="muted">در حال بارگذاری...</p>
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>بازی</th>
-                <th>فروشگاه</th>
-                <th>ظرفیت</th>
-                <th>قیمت</th>
-                <th>موجودی</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((o) => (
-                <tr key={o.id}>
-                  <td>{o.gameTitle || o.gameId}</td>
-                  <td>{o.storeName || o.storeId}</td>
-                  <td>{o.capacity}</td>
-                  <td>{formatPrice(o.price)} تومان</td>
-                  <td>
-                    {o.inStock ? (
-                      <span className="admin-badge">موجود</span>
-                    ) : (
-                      <span className="admin-badge soft">ناموجود</span>
-                    )}
-                  </td>
-                  <td className="admin-actions">
-                    <button type="button" className="btn-ghost" onClick={() => openEdit(o)}>
-                      ویرایش
-                    </button>
-                    <button type="button" className="btn-danger" onClick={() => onDelete(o.id)}>
-                      حذف
-                    </button>
-                  </td>
+        <>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>بازی</th>
+                  <th>فروشگاه</th>
+                  <th>ظرفیت</th>
+                  <th>قیمت</th>
+                  <th>موجودی</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {items.map((o) => (
+                  <tr key={o.id}>
+                    <td>{o.gameTitle || o.gameId}</td>
+                    <td>{o.storeName || o.storeId}</td>
+                    <td>{o.capacity}</td>
+                    <td>{formatPrice(o.price)} تومان</td>
+                    <td>
+                      {o.inStock ? (
+                        <span className="admin-badge">موجود</span>
+                      ) : (
+                        <span className="admin-badge soft">ناموجود</span>
+                      )}
+                    </td>
+                    <td className="admin-actions">
+                      <button type="button" className="btn-ghost" onClick={() => openEdit(o)}>
+                        ویرایش
+                      </button>
+                      <button type="button" className="btn-danger" onClick={() => onDelete(o.id)}>
+                        حذف
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={page} count={count} pageSize={ADMIN_PAGE_SIZE} onChange={setPage} />
+        </>
       )}
 
       {form && (
