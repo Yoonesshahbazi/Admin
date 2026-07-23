@@ -13,6 +13,11 @@ function formatDate(iso) {
   }
 }
 
+function formatPrice(n) {
+  if (n == null) return '—';
+  return `${Number(n).toLocaleString('fa-IR')} تومان`;
+}
+
 export default function AdminSyncedGames() {
   const [items, setItems] = useState([]);
   const [count, setCount] = useState(0);
@@ -54,7 +59,7 @@ export default function AdminSyncedGames() {
 
   const onSyncAll = async () => {
     setSyncing(true);
-    setMsg('کراول ۲۴ساعته / همگام‌سازی در پس‌زمینه شروع شد...');
+    setMsg('همگام‌سازی همه بازی‌ها با فروشگاه‌ها شروع شد؛ سایت هم با همان داده به‌روز می‌شود...');
     setError('');
     try {
       const result = await adminApi.syncOffers({});
@@ -74,7 +79,8 @@ export default function AdminSyncedGames() {
         <div>
           <h2>بازی‌های آپدیت‌شده</h2>
           <p className="muted">
-            بازی‌هایی که کراولر قیمت/موجودی آن‌ها را از فروشگاه‌ها به‌روز کرده (دارای offer زنده)
+            همه بازی‌های کاتالوگ (همان منبع سایت) — موجودها اول، سپس پایین‌ترین قیمت. با
+            «بروزرسانی همه» قیمت/موجودی از فروشگاه‌ها گرفته می‌شود و سایت هم‌زمان به‌روز می‌شود.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -115,9 +121,10 @@ export default function AdminSyncedGames() {
                 <tr>
                   <th>بازی</th>
                   <th>کنسول</th>
+                  <th>موجودی</th>
+                  <th>کمترین قیمت</th>
                   <th>فروشگاه‌ها</th>
                   <th>ظرفیت‌ها</th>
-                  <th>تعداد قیمت</th>
                   <th>آخرین آپدیت کراول</th>
                   <th></th>
                 </tr>
@@ -125,8 +132,8 @@ export default function AdminSyncedGames() {
               <tbody>
                 {items.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="muted">
-                      هنوز بازی آپدیت‌شده‌ای نیست. همگام‌سازی را اجرا کنید.
+                    <td colSpan={8} className="muted">
+                      بازی‌ای در کاتالوگ نیست.
                     </td>
                   </tr>
                 )}
@@ -139,12 +146,16 @@ export default function AdminSyncedGames() {
                       </div>
                     </td>
                     <td>{g.console === 'xbox' ? 'Xbox' : 'PS'}</td>
+                    <td>
+                      {g.inStock ? (
+                        <span className="admin-badge">موجود</span>
+                      ) : (
+                        <span className="admin-badge soft">ناموجود</span>
+                      )}
+                    </td>
+                    <td>{formatPrice(g.minPrice)}</td>
                     <td>{(g.stores || []).join('، ') || '—'}</td>
                     <td>{(g.capacities || []).map((c) => `c${c}`).join('، ') || '—'}</td>
-                    <td>
-                      {g.offerCount ?? 0}
-                      <span className="muted"> · {g.storeCount ?? 0} فروشگاه</span>
-                    </td>
                     <td>{formatDate(g.lastSyncedAt)}</td>
                     <td>
                       <Link className="btn-ghost" to={`/offers?game=${encodeURIComponent(g.id)}`}>
