@@ -1,17 +1,27 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1';
-const TOKEN_KEY = 'coremega_admin_token';
 
+/** @deprecated — httpOnly cookie auth */
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
+  return null;
 }
 
-export function setToken(token) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+export function setToken() {
+  try {
+    localStorage.removeItem('coremega_admin_token');
+  } catch {
+    /* ignore */
+  }
+}
+
+function resolveBase() {
+  const base = BASE_URL.replace(/\/$/, '');
+  if (base.startsWith('http://') || base.startsWith('https://')) return `${base}/`;
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:5174';
+  return `${origin}${base.startsWith('/') ? base : `/${base}`}/`;
 }
 
 function buildUrl(path, params) {
-  const url = new URL(path.replace(/^\//, ''), `${BASE_URL.replace(/\/$/, '')}/`);
+  const url = new URL(path.replace(/^\//, ''), resolveBase());
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value != null && value !== '') {
@@ -33,6 +43,9 @@ async function parseResponse(res) {
     }
   }
   if (!res.ok) {
+    if (res.status === 401) {
+      setToken();
+    }
     let message = res.statusText || 'Request failed';
     if (data && typeof data === 'object') {
       if (data.detail) message = data.detail;
@@ -55,16 +68,14 @@ async function parseResponse(res) {
   return data;
 }
 
-function authHeaders(extra = {}) {
-  const headers = { Accept: 'application/json', ...extra };
-  const token = getToken();
-  if (token) headers.Authorization = `Token ${token}`;
-  return headers;
+function jsonHeaders(extra = {}) {
+  return { Accept: 'application/json', ...extra };
 }
 
 export async function get(path, params) {
   const res = await fetch(buildUrl(path, params), {
-    headers: authHeaders(),
+    headers: jsonHeaders(),
+    credentials: 'include',
   });
   return parseResponse(res);
 }
@@ -72,8 +83,19 @@ export async function get(path, params) {
 export async function post(path, body) {
   const res = await fetch(buildUrl(path), {
     method: 'POST',
-    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    headers: jsonHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body ?? {}),
+    credentials: 'include',
+  });
+  return parseResponse(res);
+}
+
+export async function postForm(path, formData) {
+  const res = await fetch(buildUrl(path), {
+    method: 'POST',
+    headers: jsonHeaders(),
+    body: formData,
+    credentials: 'include',
   });
   return parseResponse(res);
 }
@@ -81,8 +103,9 @@ export async function post(path, body) {
 export async function put(path, body) {
   const res = await fetch(buildUrl(path), {
     method: 'PUT',
-    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    headers: jsonHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body ?? {}),
+    credentials: 'include',
   });
   return parseResponse(res);
 }
@@ -90,8 +113,9 @@ export async function put(path, body) {
 export async function patch(path, body) {
   const res = await fetch(buildUrl(path), {
     method: 'PATCH',
-    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    headers: jsonHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body ?? {}),
+    credentials: 'include',
   });
   return parseResponse(res);
 }
@@ -99,7 +123,8 @@ export async function patch(path, body) {
 export async function del(path) {
   const res = await fetch(buildUrl(path), {
     method: 'DELETE',
-    headers: authHeaders(),
+    headers: jsonHeaders(),
+    credentials: 'include',
   });
   if (res.status === 204) return null;
   return parseResponse(res);

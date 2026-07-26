@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
+import { mediaUrl } from '../utils/media';
 import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
 import Pagination from '../components/Pagination';
+import EmptyState from '../components/EmptyState';
+import MoreInfo from '../components/MoreInfo';
 
 function formatDate(iso) {
   if (!iso) return '—';
@@ -60,10 +63,19 @@ export default function AdminUsers() {
     setError('');
     try {
       const data = await adminApi.refreshUserToken(user.id);
+      const token = data.token || '';
       setItems((prev) =>
-        prev.map((u) => (u.id === user.id ? { ...u, token: data.token } : u))
+        prev.map((u) => (u.id === user.id ? { ...u, token } : u))
       );
       setMsg(data.message || 'توکن به‌روز شد.');
+      if (token) {
+        try {
+          await navigator.clipboard.writeText(token);
+          setMsg((data.message || 'توکن به‌روز شد.') + ' (کپی شد)');
+        } catch {
+          setMsg(data.message || 'توکن به‌روز شد. برای کپی از دکمه کپی استفاده کنید.');
+        }
+      }
     } catch (e) {
       setError(e.message);
     } finally {
@@ -72,11 +84,25 @@ export default function AdminUsers() {
   };
 
   const copyToken = async (token) => {
+    if (!token) {
+      setMsg('ابتدا «به‌روز توکن» را بزنید تا توکن صادر شود.');
+      return;
+    }
     try {
       await navigator.clipboard.writeText(token);
       setMsg('توکن کپی شد.');
     } catch {
-      setMsg(token);
+      setMsg('کپی در کلیپبورد ممکن نشد. دوباره تلاش کنید.');
+    }
+  };
+
+  const copyRef = async (code) => {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setMsg(`کد دعوت «${code}» کپی شد.`);
+    } catch {
+      setMsg(code);
     }
   };
 
@@ -85,17 +111,22 @@ export default function AdminUsers() {
       <div className="admin-page-head">
         <div>
           <h2>کاربران</h2>
-          <p className="muted">کاربران ثبت‌نام‌شده و توکن احراز هویت فعلی آن‌ها</p>
+          <MoreInfo>
+            آواتار، کد دعوت، دعوت‌کننده و تعداد دعوت موفق را ببینید. توکن فقط با دکمه
+            «به‌روز توکن» تازه می‌شود.
+          </MoreInfo>
         </div>
-        <button type="button" className="btn-ghost" onClick={load} disabled={loading}>
-          تازه‌سازی
-        </button>
+        <div className="admin-head-actions">
+          <button type="button" className="btn-ghost" onClick={load} disabled={loading}>
+            تازه‌سازی
+          </button>
+        </div>
       </div>
 
       <div className="admin-toolbar">
         <input
           type="search"
-          placeholder="جستجو نام کاربری، نام، تلفن..."
+          placeholder="جستجو نام کاربری، تلفن، کد دعوت..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -119,50 +150,107 @@ export default function AdminUsers() {
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>شناسه</th>
-                  <th>نام کاربری</th>
-                  <th>نام</th>
+                  <th>آواتار</th>
+                  <th>کاربر</th>
                   <th>تلفن</th>
+                  <th>کد دعوت</th>
+                  <th>دعوت‌کننده</th>
+                  <th>دعوت موفق</th>
                   <th>توکن</th>
                   <th>عضویت</th>
-                  <th>آخرین ورود</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
                 {items.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="muted">
-                      کاربری یافت نشد.
+                    <td colSpan={9} className="admin-empty-cell">
+                      <EmptyState
+                        variant="table"
+                        icon="user"
+                        title="کاربری یافت نشد"
+                        description="عبارت جستجو را عوض کن یا فیلتر را بردار."
+                      />
                     </td>
                   </tr>
                 )}
                 {items.map((u) => (
                   <tr key={u.id}>
-                    <td>{u.id}</td>
+                    <td>
+                      {u.avatar ? (
+                        <img
+                          src={mediaUrl(u.avatar)}
+                          alt=""
+                          className="admin-user-avatar"
+                          width={40}
+                          height={40}
+                        />
+                      ) : (
+                        <span className="admin-avatar">
+                          {(u.username || '?')[0].toUpperCase()}
+                        </span>
+                      )}
+                    </td>
                     <td>
                       <strong>{u.username}</strong>
                       {u.isStaff && <span className="muted"> · staff</span>}
-                    </td>
-                    <td>
-                      {[u.firstName, u.lastName].filter(Boolean).join(' ') || '—'}
+                      <div className="muted small">
+                        {[u.firstName, u.lastName].filter(Boolean).join(' ') || '—'}
+                      </div>
                     </td>
                     <td dir="ltr">{u.phone || '—'}</td>
-                    <td>
-                      <code title={u.token}>{u.token ? `${u.token.slice(0, 12)}…` : '—'}</code>
-                      {u.token && (
+                    <td dir="ltr">
+                      {u.referralCode ? (
                         <button
                           type="button"
                           className="btn-ghost"
-                          style={{ marginRight: 6 }}
-                          onClick={() => copyToken(u.token)}
+                          onClick={() => copyRef(u.referralCode)}
+                          title="کپی کد"
                         >
-                          کپی
+                          <code>{u.referralCode}</code>
                         </button>
+                      ) : (
+                        '—'
                       )}
                     </td>
-                    <td>{formatDate(u.dateJoined)}</td>
-                    <td>{formatDate(u.lastLogin)}</td>
+                    <td>
+                      {u.referredByUsername ? (
+                        <span>
+                          @{u.referredByUsername}
+                          {u.referredById != null ? (
+                            <span className="muted"> #{u.referredById}</span>
+                          ) : null}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>
+                      <strong>{u.successfulInvites ?? 0}</strong>
+                    </td>
+                    <td>
+                      {u.token ? (
+                        <>
+                          <code title="توکن تازه صادرشده">{`${u.token.slice(0, 10)}…`}</code>
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            style={{ marginRight: 6 }}
+                            onClick={() => copyToken(u.token)}
+                          >
+                            کپی
+                          </button>
+                        </>
+                      ) : (
+                        <span className="muted" title="برای صدور توکن، به‌روز توکن را بزنید">
+                          —
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <div>{formatDate(u.dateJoined)}</div>
+                      <div className="muted small">ورود: {formatDate(u.lastLogin)}</div>
+                    </td>
                     <td>
                       <button
                         type="button"

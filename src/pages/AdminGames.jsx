@@ -3,6 +3,12 @@ import { adminApi } from '../services/adminApi';
 import { mediaUrl } from '../utils/media';
 import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
 import Pagination from '../components/Pagination';
+import ImageUploadField from '../components/ImageUploadField';
+import Select from '../components/Select';
+import EmptyState from '../components/EmptyState';
+import MoreInfo from '../components/MoreInfo';
+import ModalCloseButton from '../components/ModalCloseButton';
+import ModalSheet from '../components/ModalSheet';
 
 const EMPTY = {
   id: '',
@@ -13,11 +19,22 @@ const EMPTY = {
   releaseYear: '',
   trending: false,
   featured: false,
+  popular: false,
+  goodValue: false,
+  newest: false,
   score: '',
   legalAccount: true,
   cover: '',
   banner: '',
   description: '',
+  // create-only: link game + capacities to a store
+  storeId: '',
+  capacity1Price: '',
+  capacity1InStock: true,
+  capacity2Price: '',
+  capacity2InStock: true,
+  capacity3Price: '',
+  capacity3InStock: true,
 };
 
 function toForm(game) {
@@ -30,6 +47,9 @@ function toForm(game) {
     releaseYear: game.releaseYear ?? '',
     trending: Boolean(game.trending),
     featured: Boolean(game.featured),
+    popular: Boolean(game.popular),
+    goodValue: Boolean(game.goodValue ?? game.good_value),
+    newest: Boolean(game.newest),
     score: game.score ?? '',
     legalAccount: game.legalAccount !== false,
     cover: game.cover || '',
@@ -50,6 +70,9 @@ function toPayload(form, isCreate) {
     releaseYear: form.releaseYear === '' ? null : Number(form.releaseYear),
     trending: form.trending,
     featured: form.featured,
+    popular: form.popular,
+    goodValue: form.goodValue,
+    newest: form.newest,
     score: form.score === '' ? null : Number(form.score),
     legalAccount: form.legalAccount,
     cover: form.cover.trim(),
@@ -58,6 +81,138 @@ function toPayload(form, isCreate) {
   };
   if (isCreate) payload.id = form.id.trim();
   return payload;
+}
+
+function SpecialBadges({ game }) {
+  const badges = [];
+  if (game.featured) badges.push({ key: 'featured', label: 'بنر' });
+  if (game.trending) badges.push({ key: 'trending', label: 'ترند', soft: true });
+  if (game.popular) badges.push({ key: 'popular', label: 'پرطرفدار' });
+  if (game.goodValue || game.good_value) {
+    badges.push({ key: 'goodValue', label: 'خوش‌قیمت', soft: true });
+  }
+  if (game.newest) badges.push({ key: 'newest', label: 'تازه‌ترین' });
+  if (!badges.length) return <span className="muted">—</span>;
+  return (
+    <div className="admin-badge-row">
+      {badges.map((b) => (
+        <span key={b.key} className={b.soft ? 'admin-badge soft' : 'admin-badge'}>
+          {b.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const CAP_SHORT = {
+  1: 'ظرفیت ۱ · فقط آفلاین',
+  2: 'ظرفیت ۲ · آنلاین و آفلاین',
+  3: 'ظرفیت ۳ · فقط آنلاین',
+};
+
+function formatPrice(n) {
+  if (n == null || n === '') return '—';
+  return `${Number(n).toLocaleString('fa-IR')} تومان`;
+}
+
+/** Read-only: which stores + capacities are linked to this game. */
+function GameStoreLinks({ gameId }) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [groups, setGroups] = useState([]);
+
+  useEffect(() => {
+    if (!gameId) {
+      setGroups([]);
+      setLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const data = await adminApi.listOffers({
+          game: gameId,
+          page_size: 100,
+        });
+        const { results } = unwrapList(data);
+        const byStore = new Map();
+        for (const o of results) {
+          const sid = o.storeId || o.store_id;
+          if (!sid) continue;
+          if (!byStore.has(sid)) {
+            byStore.set(sid, {
+              storeId: sid,
+              storeName: o.storeName || o.store_name || sid,
+              offers: [],
+            });
+          }
+          byStore.get(sid).offers.push(o);
+        }
+        const sorted = [...byStore.values()].map((g) => ({
+          ...g,
+          offers: [...g.offers].sort(
+            (a, b) => Number(a.capacity) - Number(b.capacity)
+          ),
+        }));
+        sorted.sort((a, b) =>
+          String(a.storeName).localeCompare(String(b.storeName), 'fa')
+        );
+        if (!cancelled) setGroups(sorted);
+      } catch (e) {
+        if (!cancelled) setError(e.message || 'بارگذاری فروشگاه‌ها ناموفق بود');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [gameId]);
+
+  return (
+    <div className="admin-field full admin-readonly-block">
+      <span>فروشگاه‌ها و ظرفیت‌ها (فقط مشاهده)</span>
+      {loading && <p className="muted small">در حال بارگذاری لینک فروشگاه‌ها...</p>}
+      {error && <div className="admin-alert">{error}</div>}
+      {!loading && !error && groups.length === 0 && (
+        <p className="muted small">هنوز به هیچ فروشگاهی وصل نشده (آفر موجود نیست).</p>
+      )}
+      {!loading && groups.length > 0 && (
+        <ul className="admin-store-links">
+          {groups.map((g) => {
+            const inStock = g.offers.filter((o) => o.inStock !== false);
+            const oos = g.offers.filter((o) => o.inStock === false);
+            return (
+              <li key={g.storeId} className="admin-store-link-card">
+                <div className="admin-store-link-head">
+                  <strong>{g.storeName}</strong>
+                  <code>{g.storeId}</code>
+                </div>
+                <ul className="admin-cap-rows">
+                  {inStock.map((o) => (
+                    <li key={`${g.storeId}-${o.capacity}-${o.id}`}>
+                      <span>{CAP_SHORT[o.capacity] || `ظرفیت ${o.capacity}`}</span>
+                      <span className="admin-cap-price">{formatPrice(o.price)}</span>
+                      <span className="admin-badge soft">موجود</span>
+                    </li>
+                  ))}
+                  {oos.map((o) => (
+                    <li key={`${g.storeId}-${o.capacity}-${o.id}`} className="is-oos">
+                      <span>{CAP_SHORT[o.capacity] || `ظرفیت ${o.capacity}`}</span>
+                      <span className="admin-cap-price">{formatPrice(o.price)}</span>
+                      <span className="muted small">ناموجود</span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 export default function AdminGames() {
@@ -72,6 +227,7 @@ export default function AdminGames() {
   const [editingId, setEditingId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState('');
+  const [stores, setStores] = useState([]);
 
   useEffect(() => {
     setPage(1);
@@ -101,9 +257,19 @@ export default function AdminGames() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    adminApi
+      .listStores({ page_size: 500 })
+      .then((data) => setStores(unwrapList(data).results))
+      .catch(() => setStores([]));
+  }, []);
+
   const openCreate = () => {
     setEditingId(null);
-    setForm({ ...EMPTY });
+    setForm({
+      ...EMPTY,
+      storeId: stores[0]?.id || '',
+    });
   };
 
   const openEdit = (game) => {
@@ -119,10 +285,54 @@ export default function AdminGames() {
     setError('');
     setSuccess('');
     try {
-      const payload = toPayload(form, !editingId);
-      if (editingId) await adminApi.updateGame(editingId, payload);
-      else await adminApi.createGame(payload);
-      setSuccess(editingId ? 'بازی ذخیره شد.' : 'بازی با موفقیت اضافه شد.');
+      const isCreate = !editingId;
+      const payload = toPayload(form, isCreate);
+      if (editingId) {
+        await adminApi.updateGame(editingId, payload);
+        setSuccess('بازی به‌روزرسانی شد.');
+      } else {
+        const storeId = (form.storeId || '').trim();
+        if (!storeId) {
+          throw new Error('فروشگاه برای اتصال بازی الزامی است.');
+        }
+        const offers = [];
+        for (const cap of [1, 2, 3]) {
+          const price = form[`capacity${cap}Price`];
+          if (price === '' || price == null) continue;
+          const n = Number(price);
+          if (!Number.isFinite(n) || n <= 0) continue;
+          offers.push({
+            capacity: cap,
+            price: Math.round(n),
+            inStock: Boolean(form[`capacity${cap}InStock`]),
+          });
+        }
+        if (!offers.length) {
+          throw new Error('حداقل یک ظرفیت با قیمت برای اتصال به فروشگاه وارد کنید.');
+        }
+        await adminApi.createGame(payload);
+        const gameId = payload.id;
+        let linked = 0;
+        for (const o of offers) {
+          await adminApi.createOffer({
+            gameId,
+            storeId,
+            capacity: o.capacity,
+            price: o.price,
+            inStock: o.inStock,
+            productUrl: '',
+            productTitle: payload.titleFa || payload.title,
+          });
+          linked += 1;
+        }
+        const storeLabel =
+          stores.find((s) => s.id === storeId)?.nameFa ||
+          stores.find((s) => s.id === storeId)?.name ||
+          storeId;
+        setSuccess(
+          `بازی ساخته شد و با ${linked} ظرفیت به فروشگاه «${storeLabel}» متصل شد.`,
+        );
+      }
       closeForm();
       await load();
     } catch (err) {
@@ -134,47 +344,52 @@ export default function AdminGames() {
 
   const onDelete = async (id) => {
     if (!window.confirm(`بازی «${id}» حذف شود؟`)) return;
+    setBusy(true);
+    setError('');
     try {
       await adminApi.deleteGame(id);
       await load();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'حذف ناموفق بود');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const setField = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+  const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
   return (
     <div className="admin-page">
       <div className="admin-page-head">
         <div>
           <h2>بازی‌ها</h2>
-          <p className="muted">{count} بازی در کاتالوگ</p>
+          <MoreInfo>
+            مدیریت کاتالوگ بازی‌ها، لیبل‌های ویژه و اتصال اولیه به فروشگاه.
+          </MoreInfo>
         </div>
-        <button type="button" className="btn-accent" onClick={openCreate}>
-          بازی جدید
-        </button>
+        <div className="admin-head-actions">
+          <button type="button" className="btn-accent" onClick={openCreate}>
+            بازی جدید
+          </button>
+        </div>
       </div>
 
       <div className="admin-toolbar">
         <input
-          placeholder="جستجو عنوان / شناسه..."
+          type="search"
+          placeholder="جستجو..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <select value={consoleFilter} onChange={(e) => setConsoleFilter(e.target.value)}>
+        <Select value={consoleFilter} onChange={(e) => setConsoleFilter(e.target.value)}>
           <option value="all">همه کنسول‌ها</option>
           <option value="playstation">PlayStation</option>
           <option value="xbox">Xbox</option>
-        </select>
-        <button type="button" className="btn-ghost" onClick={load}>
-          بروزرسانی
-        </button>
+        </Select>
       </div>
 
       {error && <div className="admin-alert">{error}</div>}
-      {success && <p className="muted">{success}</p>}
-
+      {success && <div className="admin-alert admin-alert-ok">{success}</div>}
       {loading ? (
         <p className="muted">در حال بارگذاری...</p>
       ) : (
@@ -188,49 +403,62 @@ export default function AdminGames() {
                   <th>عنوان</th>
                   <th>کنسول</th>
                   <th>ویژه</th>
-                  <th></th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
-                {items.map((g) => (
-                  <tr key={g.id}>
-                    <td>
-                      {g.cover ? (
-                        <img
-                          src={mediaUrl(g.cover)}
-                          alt=""
-                          className="admin-thumb"
-                          loading="lazy"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </td>
-                    <td>
-                      <code>{g.id}</code>
-                    </td>
-                    <td>
-                      <strong>{g.titleFa || g.title}</strong>
-                      <div className="muted small">{g.title}</div>
-                    </td>
-                    <td>{g.console === 'xbox' ? 'Xbox' : 'PS'}</td>
-                    <td>
-                      {g.featured && <span className="admin-badge">بنر</span>}
-                      {g.trending && <span className="admin-badge soft">ترند</span>}
-                    </td>
-                    <td className="admin-actions">
-                      <button type="button" className="btn-ghost" onClick={() => openEdit(g)}>
-                        ویرایش
-                      </button>
-                      <button type="button" className="btn-danger" onClick={() => onDelete(g.id)}>
-                        حذف
-                      </button>
+                {items.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="admin-empty-cell">
+                      <EmptyState
+                        variant="table"
+                        icon="games"
+                        title="بازی‌ای یافت نشد"
+                        description="بازی جدید بساز یا عبارت جستجو را عوض کن."
+                      />
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  items.map((g) => (
+                    <tr key={g.id}>
+                      <td>
+                        {g.cover ? (
+                          <img
+                            src={mediaUrl(g.cover)}
+                            alt=""
+                            className="admin-thumb"
+                            loading="lazy"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                      <td>
+                        <code>{g.id}</code>
+                      </td>
+                      <td>
+                        <strong>{g.titleFa || g.title}</strong>
+                        <div className="muted small">{g.title}</div>
+                      </td>
+                      <td>{g.console === 'xbox' ? 'Xbox' : 'PS'}</td>
+                      <td>
+                        <SpecialBadges game={g} />
+                      </td>
+                      <td className="admin-actions">
+                        <div className="admin-actions-inner">                        <button type="button" className="btn-ghost" onClick={() => openEdit(g)}>
+                          ویرایش
+                        </button>
+                        <button type="button" className="btn-danger" onClick={() => onDelete(g.id)}>
+                          حذف
+                        </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -244,17 +472,11 @@ export default function AdminGames() {
       )}
 
       {form && (
-        <div className="admin-modal-backdrop" onClick={closeForm}>
-          <form
-            className="admin-modal"
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={onSave}
-          >
+        <ModalSheet onClose={closeForm}>
+          <form className="admin-modal" onSubmit={onSave}>
             <div className="admin-modal-head">
               <h3>{editingId ? 'ویرایش بازی' : 'بازی جدید'}</h3>
-              <button type="button" className="btn-ghost" onClick={closeForm}>
-                بستن
-              </button>
+              <ModalCloseButton onClick={closeForm} />
             </div>
 
             <div className="admin-form-grid">
@@ -285,16 +507,16 @@ export default function AdminGames() {
                   required
                 />
               </label>
-              <label className="admin-field">
+              <div className="admin-field">
                 <span>کنسول</span>
-                <select
+                <Select
                   value={form.console}
                   onChange={(e) => setField('console', e.target.value)}
                 >
                   <option value="playstation">PlayStation</option>
                   <option value="xbox">Xbox</option>
-                </select>
-              </label>
+                </Select>
+              </div>
               <label className="admin-field">
                 <span>پلتفرم‌ها (با کاما)</span>
                 <input
@@ -321,29 +543,23 @@ export default function AdminGames() {
                   onChange={(e) => setField('score', e.target.value)}
                 />
               </label>
-              <label className="admin-field">
-                <span>کاور (مسیر/URL)</span>
-                <input
-                  value={form.cover}
-                  onChange={(e) => setField('cover', e.target.value)}
-                  placeholder="/covers/ps-example.jpg یا https://..."
-                />
-                {form.cover && (
-                  <img
-                    src={mediaUrl(form.cover)}
-                    alt=""
-                    className="admin-thumb"
-                    style={{ marginTop: 8 }}
-                  />
-                )}
-              </label>
-              <label className="admin-field">
-                <span>بنر (مسیر/URL)</span>
-                <input
-                  value={form.banner}
-                  onChange={(e) => setField('banner', e.target.value)}
-                />
-              </label>
+              <ImageUploadField
+                label="کاور"
+                value={form.cover}
+                onChange={(v) => setField('cover', v)}
+                folder="covers"
+                placeholder="/covers/… یا https://…"
+                previewClassName="admin-thumb"
+              />
+              <ImageUploadField
+                label="بنر"
+                value={form.banner}
+                onChange={(v) => setField('banner', v)}
+                folder="banners"
+                placeholder="/banners/… یا https://…"
+                previewClassName="admin-thumb-wide"
+                wide
+              />
               <label className="admin-field full">
                 <span>توضیحات</span>
                 <textarea
@@ -352,30 +568,128 @@ export default function AdminGames() {
                   onChange={(e) => setField('description', e.target.value)}
                 />
               </label>
-              <label className="admin-check">
-                <input
-                  type="checkbox"
-                  checked={form.featured}
-                  onChange={(e) => setField('featured', e.target.checked)}
-                />
-                در کاروسل ویژه
-              </label>
-              <label className="admin-check">
-                <input
-                  type="checkbox"
-                  checked={form.trending}
-                  onChange={(e) => setField('trending', e.target.checked)}
-                />
-                ترندینگ
-              </label>
-              <label className="admin-check">
-                <input
-                  type="checkbox"
-                  checked={form.legalAccount}
-                  onChange={(e) => setField('legalAccount', e.target.checked)}
-                />
-                اکانت قانونی
-              </label>
+
+              <div className="admin-field full">
+                <span>ویژه</span>
+                <div className="admin-check-grid">
+                  <label className="admin-check">
+                    <input
+                      type="checkbox"
+                      checked={form.featured}
+                      onChange={(e) => setField('featured', e.target.checked)}
+                    />
+                    بنر (کاروسل)
+                  </label>
+                  <label className="admin-check">
+                    <input
+                      type="checkbox"
+                      checked={form.trending}
+                      onChange={(e) => setField('trending', e.target.checked)}
+                    />
+                    ترند
+                  </label>
+                  <label className="admin-check">
+                    <input
+                      type="checkbox"
+                      checked={form.popular}
+                      onChange={(e) => setField('popular', e.target.checked)}
+                    />
+                    پرطرفدار
+                  </label>
+                  <label className="admin-check">
+                    <input
+                      type="checkbox"
+                      checked={form.goodValue}
+                      onChange={(e) => setField('goodValue', e.target.checked)}
+                    />
+                    خوش‌قیمت
+                  </label>
+                  <label className="admin-check">
+                    <input
+                      type="checkbox"
+                      checked={form.newest}
+                      onChange={(e) => setField('newest', e.target.checked)}
+                    />
+                    تازه‌ترین
+                  </label>
+                  <label className="admin-check">
+                    <input
+                      type="checkbox"
+                      checked={form.legalAccount}
+                      onChange={(e) => setField('legalAccount', e.target.checked)}
+                    />
+                    اکانت قانونی
+                  </label>
+                </div>
+                <MoreInfo>
+                  یک بازی می‌تواند چند لیبل داشته باشد یا هیچ‌کدام.
+                </MoreInfo>
+              </div>
+
+              {editingId ? (
+                <GameStoreLinks gameId={editingId} />
+              ) : (
+                <div className="admin-field full">
+                  <span>اتصال به فروشگاه و ظرفیت‌ها</span>
+                  <MoreInfo>
+                    <p>بازی و ظرفیت‌های ثبت‌شده به فروشگاه انتخابی وصل می‌شوند.</p>
+                    <p>
+                      حداقل یک ظرفیت با قیمت لازم است. فروشگاه‌های بیشتر را بعداً از «قیمت‌ها»
+                      اضافه کنید.
+                    </p>
+                  </MoreInfo>
+                  <div className="admin-form-grid">
+                    <div className="admin-field">
+                      <span>فروشگاه</span>
+                      <Select
+                        value={form.storeId || ''}
+                        onChange={(e) => setField('storeId', e.target.value)}
+                        required
+                      >
+                        <option value="" disabled>
+                          انتخاب فروشگاه…
+                        </option>
+                        {stores.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {(s.nameFa || s.name) +
+                              (s.storeKind === 'physical' || s.store_kind === 'physical'
+                                ? ' · حضوری'
+                                : ' · آنلاین')}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    {[1, 2, 3].map((cap) => (
+                      <div key={cap} className="admin-field">
+                        <span>{CAP_SHORT[cap] || `ظرفیت ${cap}`}</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1000"
+                          value={form[`capacity${cap}Price`] ?? ''}
+                          onChange={(e) =>
+                            setField(`capacity${cap}Price`, e.target.value)
+                          }
+                          placeholder="قیمت تومان"
+                        />
+                        <label
+                          className="admin-check"
+                          style={{ marginTop: '0.35rem' }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(form[`capacity${cap}InStock`])}
+                            onChange={(e) =>
+                              setField(`capacity${cap}InStock`, e.target.checked)
+                            }
+                          />
+                          موجود
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="admin-modal-actions">
@@ -383,11 +697,15 @@ export default function AdminGames() {
                 انصراف
               </button>
               <button type="submit" className="btn-accent" disabled={busy}>
-                {busy ? 'ذخیره...' : 'ذخیره'}
+                {busy
+                  ? 'ذخیره...'
+                  : editingId
+                    ? 'ذخیره'
+                    : 'ثبت و اتصال به فروشگاه'}
               </button>
             </div>
           </form>
-        </div>
+        </ModalSheet>
       )}
     </div>
   );

@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { adminApi } from '../services/adminApi';
-import { getToken } from '../services/http';
 
 const AdminAuthContext = createContext(null);
 
@@ -9,16 +8,10 @@ export function AdminAuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    if (!getToken()) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     try {
       const me = await adminApi.me();
       setUser(me);
     } catch {
-      adminApi.logout();
       setUser(null);
     } finally {
       setLoading(false);
@@ -35,8 +28,8 @@ export function AdminAuthProvider({ children }) {
     return data.user;
   }, []);
 
-  const logout = useCallback(() => {
-    adminApi.logout();
+  const logout = useCallback(async () => {
+    await adminApi.logout();
     setUser(null);
   }, []);
 

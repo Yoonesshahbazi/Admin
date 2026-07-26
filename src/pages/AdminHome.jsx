@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
+import MoreInfo from '../components/MoreInfo';
 
 const CARDS = [
   { key: 'games', label: 'بازی‌ها', to: '/games' },
   { key: 'syncedGames', label: 'بازی‌های آپدیت‌شده', to: '/synced-games' },
   { key: 'users', label: 'کاربران', to: '/users' },
+  { key: 'successfulInvites', label: 'دعوت موفق', to: '/users' },
   { key: 'stores', label: 'فروشگاه‌ها', to: '/stores' },
-  { key: 'reviews', label: 'نظرات', to: '/reviews' },
+  { key: 'reviews', label: 'نظرات و رأی‌ها', to: '/reviews' },
   { key: 'offers', label: 'قیمت‌های موجود', to: '/offers' },
   { key: 'publishedReviews', label: 'نظرات منتشرشده', to: '/reviews' },
   { key: 'outboundClicks7d', label: 'کلیک خروجی ۷روز', to: '/clicks' },
@@ -45,13 +47,39 @@ export default function AdminHome() {
     try {
       const result = await adminApi.syncOffers({});
       if (result.status === 'started') {
+        const jobId = result.jobId || result.job_id || result.job?.id;
         setSyncMsg(result.detail || 'همگام‌سازی در پس‌زمینه شروع شد.');
-        // poll stats a few times
-        for (let i = 0; i < 8; i += 1) {
-          await new Promise((r) => setTimeout(r, 15000));
-          await loadStats();
+        for (let i = 0; i < 40; i += 1) {
+          await new Promise((r) => setTimeout(r, 5000));
+          const st = await adminApi.syncOffersStatus(jobId ? { job: jobId } : undefined);
+          const pct = st.progressPct ?? st.progress_pct;
+          const eta = st.etaSeconds ?? st.eta_seconds;
+          const cur = st.currentGame || st.current_game || '';
+          if (st.status === 'completed') {
+            const s = st.summary || {};
+            setSyncMsg(
+              `همگام‌سازی انجام شد: ${s.offerCount ?? s.offer_count ?? 0} قیمت موجود ` +
+                `(upsert=${s.upserted ?? 0}, حذف=${s.deleted ?? 0})`
+            );
+            await loadStats();
+            break;
+          }
+          if (st.status === 'failed') {
+            setError(st.error || 'همگام‌سازی ناموفق بود');
+            setSyncMsg('');
+            break;
+          }
+          let etaBit = '';
+          if (eta != null && Number(eta) > 0) {
+            const m = Math.round(Number(eta) / 60);
+            etaBit = m < 60 ? ` · حدود ${m} دقیقه` : ` · حدود ${Math.round(m / 60)} ساعت`;
+          }
+          setSyncMsg(
+            pct != null
+              ? `همگام‌سازی… ${pct}%${etaBit}${cur ? ` — ${cur}` : ''}`
+              : 'همگام‌سازی در حال اجراست…'
+          );
         }
-        setSyncMsg('اگر تاریخ همگام‌سازی عوض شد، بروزرسانی تمام شده است.');
       } else {
         setSyncMsg(
           `همگام‌سازی انجام شد: ${result.offerCount ?? result.offer_count ?? 0} قیمت موجود ` +
@@ -75,19 +103,36 @@ export default function AdminHome() {
       <div className="admin-page-head">
         <div>
           <h2>داشبورد</h2>
-          <p className="muted">خلاصه وضعیت کاتالوگ و محتوا</p>
+          <p className="muted" style={{ margin: 0 }}>
+            آخرین همگام‌سازی: {formatSyncedAt(stats.lastSyncedAt)}
+            {stats.syncNote ? ` · ${stats.syncNote}` : ''}
+          </p>
+          <MoreInfo>
+            <p>از اینجا وضعیت کاتالوگ را ببینید و قیمت‌ها را یک‌جا بروزرسانی کنید.</p>
+            {stats.mediaDurable ? (
+              <p>
+                ذخیره رسانه پایدار است ({stats.mediaStorage || 'volume'})؛ آپلودهای ادمین بعد از
+                دیپلوی باقی می‌مانند.
+              </p>
+            ) : null}
+          </MoreInfo>
         </div>
-        <button type="button" className="btn-accent" onClick={onSync} disabled={syncing}>
-          {syncing ? 'در حال بروزرسانی...' : 'بروزرسانی قیمت‌ها'}
-        </button>
+        <div className="admin-head-actions">
+          <button type="button" className="btn-accent" onClick={onSync} disabled={syncing}>
+            {syncing ? 'در حال بروزرسانی...' : 'بروزرسانی قیمت‌ها'}
+          </button>
+        </div>
       </div>
 
       {error && <div className="admin-alert">{error}</div>}
       {syncMsg && <p className="muted">{syncMsg}</p>}
-      <p className="muted" style={{ marginTop: 0 }}>
-        آخرین همگام‌سازی: {formatSyncedAt(stats.lastSyncedAt)}
-        {stats.syncNote ? ` · ${stats.syncNote}` : ''}
-      </p>
+
+      {!stats.mediaDurable ? (
+        <div className="admin-alert" style={{ marginBottom: '1rem' }}>
+          هشدار: ذخیره رسانه پایدار نیست. آپلود کاور/بنر بعد از دیپلوی پاک می‌شود. Volume روی
+          مسیر /data یا S3 را فعال کنید.
+        </div>
+      ) : null}
 
       <div className="admin-stats">
         {CARDS.map((c) => (

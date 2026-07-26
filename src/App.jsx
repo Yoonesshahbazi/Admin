@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import { AdminAuthProvider } from './context/AdminAuthContext';
 import AdminLayout, { AdminGuard } from './components/admin/AdminLayout';
 import AdminLogin from './pages/AdminLogin';
@@ -10,8 +10,16 @@ import AdminOffers from './pages/AdminOffers';
 import AdminUsers from './pages/AdminUsers';
 import AdminSyncedGames from './pages/AdminSyncedGames';
 import AdminClicks from './pages/AdminClicks';
+import AdminAbout from './pages/AdminAbout';
+import AdminSponsorAds from './pages/AdminSponsorAds';
+import AdminTrustedSites from './pages/AdminTrustedSites';
+import AdminTelegramGames from './pages/AdminTelegramGames';
 import './index.css';
 import './admin.css';
+import './ui-kit.css';
+import { installPersianNumberDisplay } from './utils/digits';
+
+installPersianNumberDisplay();
 
 export default function App() {
   return (
@@ -32,8 +40,16 @@ export default function App() {
             <Route path="synced-games" element={<AdminSyncedGames />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="stores" element={<AdminStores />} />
+            <Route path="sponsor-ads" element={<AdminSponsorAds />} />
+            <Route path="trusted-sites" element={<AdminTrustedSites />} />
+            <Route path="telegram-games" element={<AdminTelegramGames />} />
             <Route path="clicks" element={<AdminClicks />} />
+            <Route path="about" element={<AdminAbout />} />
             <Route path="reviews" element={<AdminReviews />} />
+            <Route
+              path="review-votes"
+              element={<Navigate to="/reviews?tab=votes" replace />}
+            />
             <Route path="offers" element={<AdminOffers />} />
           </Route>
         </Routes>

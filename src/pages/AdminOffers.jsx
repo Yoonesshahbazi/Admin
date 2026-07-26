@@ -3,6 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
 import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
 import Pagination from '../components/Pagination';
+import EmptyState from '../components/EmptyState';
+import Select from '../components/Select';
+import ModalCloseButton from '../components/ModalCloseButton';
+import ModalSheet from '../components/ModalSheet';
 
 const EMPTY = {
   gameId: '',
@@ -159,22 +163,22 @@ export default function AdminOffers() {
       </div>
 
       <div className="admin-toolbar">
-        <select value={gameFilter} onChange={(e) => setGameFilter(e.target.value)}>
+        <Select value={gameFilter} onChange={(e) => setGameFilter(e.target.value)}>
           <option value="">همه بازی‌ها</option>
           {games.map((g) => (
             <option key={g.id} value={g.id}>
               {g.titleFa || g.title}
             </option>
           ))}
-        </select>
-        <select value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)}>
+        </Select>
+        <Select value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)}>
           <option value="">همه فروشگاه‌ها</option>
           {stores.map((s) => (
             <option key={s.id} value={s.id}>
               {s.nameFa || s.name}
             </option>
           ))}
-        </select>
+        </Select>
         <button type="button" className="btn-ghost" onClick={load}>
           بروزرسانی
         </button>
@@ -200,6 +204,18 @@ export default function AdminOffers() {
                 </tr>
               </thead>
               <tbody>
+                {items.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="admin-empty-cell">
+                      <EmptyState
+                        variant="table"
+                        icon="prices"
+                        title="قیمتی یافت نشد"
+                        description="قیمتی با این فیلتر پیدا نشد."
+                      />
+                    </td>
+                  </tr>
+                ) : null}
                 {items.map((o) => (
                   <tr key={o.id}>
                     <td>{o.gameTitle || o.gameId}</td>
@@ -214,12 +230,13 @@ export default function AdminOffers() {
                       )}
                     </td>
                     <td className="admin-actions">
-                      <button type="button" className="btn-ghost" onClick={() => openEdit(o)}>
+                      <div className="admin-actions-inner">                      <button type="button" className="btn-ghost" onClick={() => openEdit(o)}>
                         ویرایش
                       </button>
                       <button type="button" className="btn-danger" onClick={() => onDelete(o.id)}>
                         حذف
                       </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -231,23 +248,17 @@ export default function AdminOffers() {
       )}
 
       {form && (
-        <div className="admin-modal-backdrop" onClick={closeForm}>
-          <form
-            className="admin-modal"
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={onSave}
-          >
+        <ModalSheet onClose={closeForm}>
+          <form className="admin-modal" onSubmit={onSave}>
             <div className="admin-modal-head">
               <h3>{editingId ? 'ویرایش قیمت' : 'قیمت جدید'}</h3>
-              <button type="button" className="btn-ghost" onClick={closeForm}>
-                بستن
-              </button>
+              <ModalCloseButton onClick={closeForm} />
             </div>
 
             <div className="admin-form-grid">
-              <label className="admin-field">
+              <div className="admin-field">
                 <span>بازی</span>
-                <select
+                <Select
                   value={form.gameId}
                   onChange={(e) => setField('gameId', e.target.value)}
                   required
@@ -258,11 +269,11 @@ export default function AdminOffers() {
                       {g.titleFa || g.title}
                     </option>
                   ))}
-                </select>
-              </label>
-              <label className="admin-field">
+                </Select>
+              </div>
+              <div className="admin-field">
                 <span>فروشگاه</span>
-                <select
+                <Select
                   value={form.storeId}
                   onChange={(e) => setField('storeId', e.target.value)}
                   required
@@ -273,11 +284,11 @@ export default function AdminOffers() {
                       {s.nameFa || s.name}
                     </option>
                   ))}
-                </select>
-              </label>
-              <label className="admin-field">
+                </Select>
+              </div>
+              <div className="admin-field">
                 <span>ظرفیت</span>
-                <select
+                <Select
                   value={form.capacity}
                   onChange={(e) => setField('capacity', e.target.value)}
                   required
@@ -290,8 +301,8 @@ export default function AdminOffers() {
                       </option>
                     )
                   )}
-                </select>
-              </label>
+                </Select>
+              </div>
               <label className="admin-field">
                 <span>قیمت (تومان)</span>
                 <input
@@ -335,7 +346,7 @@ export default function AdminOffers() {
               </button>
             </div>
           </form>
-        </div>
+        </ModalSheet>
       )}
     </div>
   );

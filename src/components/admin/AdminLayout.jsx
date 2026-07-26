@@ -1,5 +1,21 @@
 import { Navigate, Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../../context/AdminAuthContext';
+import SolarIcon from '../SolarIcon';
+
+const NAV_ITEMS = [
+  { to: '/', end: true, label: 'داشبورد', icon: 'dashboard' },
+  { to: '/games', label: 'بازی‌ها', icon: 'games' },
+  { to: '/synced-games', label: 'بازی‌های آپدیت‌شده', icon: 'sync' },
+  { to: '/users', label: 'کاربران', icon: 'user' },
+  { to: '/stores', label: 'فروشگاه‌ها', icon: 'shop' },
+  { to: '/sponsor-ads', label: 'تبلیغ اسپانسر', icon: 'star' },
+  { to: '/trusted-sites', label: 'سایت‌های معتبر', icon: 'blog' },
+  { to: '/telegram-games', label: 'بازی‌های تلگرامی', icon: 'sync' },
+  { to: '/clicks', label: 'کلیک‌ها', icon: 'cursor' },
+  { to: '/about', label: 'درباره ما / شفافیت', icon: 'about' },
+  { to: '/reviews', label: 'نظرات و رأی‌ها', icon: 'reviews' },
+  { to: '/offers', label: 'قیمت‌ها', icon: 'prices' },
+];
 
 export function AdminGuard({ children }) {
   const { isAuthenticated, loading } = useAdminAuth();
@@ -36,24 +52,25 @@ export default function AdminLayout() {
         </div>
 
         <nav className="admin-nav">
-          <NavLink to="/" end>
-            داشبورد
-          </NavLink>
-          <NavLink to="/games">بازی‌ها</NavLink>
-          <NavLink to="/synced-games">بازی‌های آپدیت‌شده</NavLink>
-          <NavLink to="/users">کاربران</NavLink>
-          <NavLink to="/stores">فروشگاه‌ها</NavLink>
-          <NavLink to="/clicks">کلیک‌ها</NavLink>
-          <NavLink to="/reviews">نظرات</NavLink>
-          <NavLink to="/offers">قیمت‌ها</NavLink>
+          {NAV_ITEMS.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} className="admin-nav-link">
+              {({ isActive }) => (
+                <>
+                  <SolarIcon name={item.icon} active={isActive} size={20} />
+                  <span>{item.label}</span>
+                </>
+              )}
+            </NavLink>
+          ))}
         </nav>
 
         <div className="admin-sidebar-foot">
-          <a href="https://coremega-front.vercel.app" className="admin-link-muted">
+          <a href="https://coremega.ir" className="admin-link-muted">
             ← بازگشت به سایت
           </a>
-          <button type="button" className="btn-ghost" onClick={onLogout}>
-            خروج
+          <button type="button" className="btn-ghost admin-logout-btn" onClick={onLogout}>
+            <SolarIcon name="logout" size={18} />
+            <span>خروج</span>
           </button>
         </div>
       </aside>

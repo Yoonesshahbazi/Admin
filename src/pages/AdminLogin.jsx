@@ -5,7 +5,7 @@ import { useAdminAuth } from '../context/AdminAuthContext';
 export default function AdminLogin() {
   const { login, isAuthenticated, loading } = useAdminAuth();
   const navigate = useNavigate();
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -62,7 +62,7 @@ export default function AdminLogin() {
           {busy ? 'در حال ورود...' : 'ورود به پنل'}
         </button>
 
-        <a href="https://coremega-psi.vercel.app" className="admin-link-muted" style={{ textAlign: 'center' }}>
+        <a href="https://coremega.ir" className="admin-link-muted" style={{ textAlign: 'center' }}>
           بازگشت به سایت
         </a>
       </form>

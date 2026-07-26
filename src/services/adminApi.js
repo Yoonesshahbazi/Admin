@@ -1,19 +1,20 @@
-import { get, post, put, patch, del, setToken, getToken } from './http';
+import { get, post, postForm, put, patch, del, setToken } from './http';
 
 export const adminApi = {
   login(username, password) {
     return post('/manage/auth/login/', { username, password }).then((data) => {
-      setToken(data.token);
+      setToken();
       return data;
     });
   },
 
   logout() {
-    setToken(null);
+    return post('/manage/auth/logout/', {})
+      .catch(() => null)
+      .finally(() => setToken());
   },
 
   me() {
-    if (!getToken()) return Promise.reject(new Error('no token'));
     return get('/manage/auth/me/');
   },
 
@@ -23,6 +24,14 @@ export const adminApi = {
 
   clicksSummary(params) {
     return get('/manage/clicks/summary/', params);
+  },
+
+  /** Upload image from laptop → returns { url, path, folder, name } */
+  uploadMedia(file, folder = 'covers') {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('folder', folder);
+    return postForm('/manage/media/upload/', fd);
   },
 
   // Games
@@ -56,6 +65,68 @@ export const adminApi = {
     return del(`/manage/stores/${id}/`);
   },
 
+  // Partnership requests
+  listPartnerships(params) {
+    return get('/manage/partnerships/', params);
+  },
+  updatePartnership(id, payload) {
+    return patch(`/manage/partnerships/${id}/`, payload);
+  },
+  activatePartnership(id, payload) {
+    return post(`/manage/partnerships/${id}/activate/`, payload || {});
+  },
+
+  getPartnerAccess(storeId) {
+    return get(`/manage/stores/${storeId}/partner-access/`);
+  },
+  createPartnerAccess(storeId, payload) {
+    return post(`/manage/stores/${storeId}/partner-access/`, payload || {});
+  },
+  disablePartnerAccess(storeId) {
+    return post(`/manage/stores/${storeId}/partner-access/disable/`, {});
+  },
+  listPartnerImports(params) {
+    return get('/manage/partner-imports/', params);
+  },
+  getPartnerImport(id) {
+    return get(`/manage/partner-imports/${id}/`);
+  },
+  approvePartnerImport(id, payload) {
+    return post(`/manage/partner-imports/${id}/approve/`, payload || {});
+  },
+  rejectPartnerImport(id, payload) {
+    return post(`/manage/partner-imports/${id}/reject/`, payload || {});
+  },
+
+  // Sponsor ads (homepage banners)
+  listSponsorAds(params) {
+    return get('/manage/sponsor-ads/', params);
+  },
+  createSponsorAd(payload) {
+    return post('/manage/sponsor-ads/', payload);
+  },
+  updateSponsorAd(id, payload) {
+    return patch(`/manage/sponsor-ads/${id}/`, payload);
+  },
+  deleteSponsorAd(id) {
+    return del(`/manage/sponsor-ads/${id}/`);
+  },
+  toggleSponsorAd(id) {
+    return post(`/manage/sponsor-ads/${id}/toggle_active/`, {});
+  },
+  listPartnerAdRequests(params) {
+    return get('/manage/partner-ad-requests/', params);
+  },
+  approvePartnerAdRequest(id) {
+    return post(`/manage/partner-ad-requests/${id}/approve/`, {});
+  },
+  rejectPartnerAdRequest(id, payload) {
+    return post(`/manage/partner-ad-requests/${id}/reject/`, payload || {});
+  },
+  removePartnerAdRequest(id) {
+    return post(`/manage/partner-ad-requests/${id}/remove/`, {});
+  },
+
   // Reviews
   listReviews(params) {
     return get('/manage/reviews/', params);
@@ -68,6 +139,12 @@ export const adminApi = {
   },
   deleteReview(id) {
     return del(`/manage/reviews/${id}/`);
+  },
+  listReviewVotes(params) {
+    return get('/manage/review-votes/', params);
+  },
+  deleteReviewVote(id) {
+    return del(`/manage/review-votes/${id}/`);
   },
 
   // Offers (inventory)
@@ -87,9 +164,62 @@ export const adminApi = {
   syncOffers(payload) {
     return post('/manage/sync/offers/', payload || {});
   },
+  syncOffersStatus(params) {
+    return get('/manage/sync/offers/', params);
+  },
 
   listCapacities() {
     return get('/capacities/');
+  },
+
+  // Trusted sites + blog crawl
+  listTrustedSites(params) {
+    return get('/manage/trusted-sites/', params);
+  },
+  createTrustedSite(payload) {
+    return post('/manage/trusted-sites/', payload);
+  },
+  updateTrustedSite(id, payload) {
+    return patch(`/manage/trusted-sites/${id}/`, payload);
+  },
+  deleteTrustedSite(id) {
+    return del(`/manage/trusted-sites/${id}/`);
+  },
+
+  // Telegram shop channels → physical games
+  listTelegramChannels(params) {
+    return get('/manage/telegram-channels/', params);
+  },
+  createTelegramChannel(payload) {
+    return post('/manage/telegram-channels/', payload);
+  },
+  updateTelegramChannel(id, payload) {
+    return patch(`/manage/telegram-channels/${id}/`, payload);
+  },
+  deleteTelegramChannel(id) {
+    return del(`/manage/telegram-channels/${id}/`);
+  },
+  syncTelegramChannel(id, payload) {
+    return post(`/manage/telegram-channels/${id}/sync/`, payload || {});
+  },
+  syncAllTelegramChannels(payload) {
+    return post('/manage/telegram-channels/sync-all/', payload || {});
+  },
+
+  listBlogPosts(params) {
+    return get('/manage/blog-posts/', params);
+  },
+  updateBlogPost(slug, payload) {
+    return patch(`/manage/blog-posts/${slug}/`, payload);
+  },
+  deleteBlogPost(slug) {
+    return del(`/manage/blog-posts/${slug}/`);
+  },
+  crawlBlog(payload) {
+    return post('/manage/sync/blog/', payload || {});
+  },
+  reformatBlog(payload) {
+    return post('/manage/sync/blog/reformat/', payload || {});
   },
 
   // End-users (registered customers)
@@ -103,5 +233,13 @@ export const adminApi = {
   // Games updated by crawler
   listSyncedGames(params) {
     return get('/manage/synced-games/', params);
+  },
+
+  // Public content pages
+  getPage(key) {
+    return get(`/manage/pages/${key}/`);
+  },
+  updatePage(key, payload) {
+    return patch(`/manage/pages/${key}/`, payload);
   },
 };

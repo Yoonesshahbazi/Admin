@@ -1,3 +1,24 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://api-production-1eef8.up.railway.app/api/$1"
+    },
+    {
+      "source": "/media/(.*)",
+      "destination": "https://api-production-1eef8.up.railway.app/media/$1"
+    },
+    {
+      "source": "/((?!api/|media/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store" }
+      ]
+    }
+  ]
 }
