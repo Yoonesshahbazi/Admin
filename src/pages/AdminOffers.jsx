@@ -32,7 +32,7 @@ export default function AdminOffers() {
   const [stores, setStores] = useState([]);
   const [capacities, setCapacities] = useState([]);
   const [gameFilter, setGameFilter] = useState(params.get('game') || '');
-  const [storeFilter, setStoreFilter] = useState('');
+  const [storeFilter, setStoreFilter] = useState(params.get('store') || '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [form, setForm] = useState(null);

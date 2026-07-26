@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
 import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
 import Pagination from '../components/Pagination';
@@ -6,6 +7,8 @@ import EmptyState from '../components/EmptyState';
 import MoreInfo from '../components/MoreInfo';
 import ModalCloseButton from '../components/ModalCloseButton';
 import ModalSheet from '../components/ModalSheet';
+import SegmentedTabs from '../components/SegmentedTabs';
+import Select from '../components/Select';
 
 const EMPTY = {
   username: '',
@@ -32,6 +35,11 @@ function formatDate(value) {
   }
 }
 
+function formatPrice(n) {
+  if (n == null) return '—';
+  return Number(n).toLocaleString('fa-IR');
+}
+
 function statusLabel(status) {
   if (status === 'ok') return 'موفق';
   if (status === 'empty') return 'خالی';
@@ -40,6 +48,7 @@ function statusLabel(status) {
 }
 
 export default function AdminTelegramGames() {
+  const [tab, setTab] = useState('inventory');
   const [items, setItems] = useState([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -50,7 +59,24 @@ export default function AdminTelegramGames() {
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState('');
 
-  const load = useCallback(async () => {
+  const [offers, setOffers] = useState([]);
+  const [offersCount, setOffersCount] = useState(0);
+  const [offersPage, setOffersPage] = useState(1);
+  const [offersLoading, setOffersLoading] = useState(false);
+  const [storeFilter, setStoreFilter] = useState('');
+
+  const tgStores = useMemo(
+    () =>
+      items
+        .filter((ch) => ch.storeId)
+        .map((ch) => ({
+          id: ch.storeId,
+          label: ch.storeName || ch.title || ch.username,
+        })),
+    [items]
+  );
+
+  const loadChannels = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -68,9 +94,60 @@ export default function AdminTelegramGames() {
     }
   }, [page]);
 
+  const loadOffers = useCallback(async () => {
+    if (!tgStores.length && !storeFilter) {
+      setOffers([]);
+      setOffersCount(0);
+      return;
+    }
+    setOffersLoading(true);
+    setError('');
+    try {
+      // If a specific store is selected, filter by it; else fetch per store and merge first page.
+      if (storeFilter) {
+        const data = await adminApi.listOffers({
+          page: offersPage,
+          page_size: ADMIN_PAGE_SIZE,
+          store: storeFilter,
+        });
+        const { results, count: total } = unwrapList(data);
+        setOffers(results);
+        setOffersCount(total);
+      } else {
+        // Load first page of each telegram store (capped) for overview
+        const chunks = await Promise.all(
+          tgStores.slice(0, 8).map((s) =>
+            adminApi.listOffers({ page: 1, page_size: 50, store: s.id }).then((data) => {
+              const { results, count: total } = unwrapList(data);
+              return { results, total, storeId: s.id };
+            })
+          )
+        );
+        const merged = chunks.flatMap((c) => c.results || []);
+        merged.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+        setOffers(merged.slice(0, ADMIN_PAGE_SIZE));
+        setOffersCount(chunks.reduce((sum, c) => sum + (c.total || 0), 0));
+      }
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setOffersLoading(false);
+    }
+  }, [tgStores, storeFilter, offersPage]);
+
   useEffect(() => {
-    load();
-  }, [load]);
+    loadChannels();
+  }, [loadChannels]);
+
+  useEffect(() => {
+    if (tab === 'inventory' && items.length) {
+      loadOffers();
+    }
+  }, [tab, items, loadOffers]);
+
+  useEffect(() => {
+    setOffersPage(1);
+  }, [storeFilter]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -104,7 +181,7 @@ export default function AdminTelegramGames() {
         setSuccess('کانال اضافه شد.');
       }
       closeForm();
-      await load();
+      await loadChannels();
     } catch (err) {
       setError(err.message || 'ذخیره ناموفق بود');
     } finally {
@@ -117,7 +194,7 @@ export default function AdminTelegramGames() {
     setBusy(true);
     try {
       await adminApi.deleteTelegramChannel(ch.id);
-      await load();
+      await loadChannels();
     } catch (err) {
       setError(err.message || 'حذف ناموفق بود');
     } finally {
@@ -136,7 +213,8 @@ export default function AdminTelegramGames() {
           ? `همگام‌سازی @${ch.username}: ${res.games || 0} بازی`
           : `خطا: ${res.error || 'ناموفق'}`
       );
-      await load();
+      await loadChannels();
+      if (tab === 'inventory') await loadOffers();
     } catch (err) {
       setError(err.message || 'همگام‌سازی ناموفق بود');
     } finally {
@@ -153,7 +231,8 @@ export default function AdminTelegramGames() {
       setSuccess(
         `همگام‌سازی همه: ${res.channels || 0} کانال، ${res.games || 0} بازی`
       );
-      await load();
+      await loadChannels();
+      setTab('inventory');
     } catch (err) {
       setError(err.message || 'همگام‌سازی ناموفق بود');
     } finally {
@@ -169,8 +248,9 @@ export default function AdminTelegramGames() {
         <div>
           <h2>بازی‌های تلگرامی</h2>
           <MoreInfo>
-            کانال‌های عمومی فروش حضوری از پیش‌نمایش t.me خوانده می‌شوند و موجودی
-            ظرفیت Z1/Z2/Z3 به‌صورت فروشگاه حضوری ذخیره می‌شود.
+            کانال‌های عمومی فروش حضوری از t.me کراول می‌شوند و موجودی ظرفیت
+            Z1/Z2/Z3 به‌صورت فروشگاه حضوری ذخیره می‌شود. تب «موجودی» همان
+            قیمت‌های ذخیره‌شده را نشان می‌دهد.
           </MoreInfo>
         </div>
         <div className="admin-actions-inner">
@@ -183,10 +263,118 @@ export default function AdminTelegramGames() {
         </div>
       </div>
 
+      <SegmentedTabs
+        ariaLabel="بخش بازی‌های تلگرامی"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: 'inventory', label: 'موجودی بازی‌ها', icon: 'prices', count: offersCount || null },
+          { id: 'channels', label: 'کانال‌ها', icon: 'sync', count: count || null },
+        ]}
+      />
+
       {error && <div className="admin-alert">{error}</div>}
       {success && <div className="admin-alert admin-alert-ok">{success}</div>}
 
-      {loading ? (
+      {tab === 'inventory' ? (
+        <>
+          <div className="admin-actions-inner" style={{ marginBottom: '0.75rem' }}>
+            <Select
+              value={storeFilter}
+              onChange={(e) => setStoreFilter(e.target.value)}
+              aria-label="فیلتر فروشگاه"
+            >
+              <option value="">همه فروشگاه‌های تلگرامی</option>
+              {tgStores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label} ({s.id})
+                </option>
+              ))}
+            </Select>
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={offersLoading || busy}
+              onClick={() => loadOffers()}
+            >
+              تازه‌سازی موجودی
+            </button>
+          </div>
+
+          {loading || offersLoading ? (
+            <p className="muted">در حال بارگذاری موجودی...</p>
+          ) : (
+            <>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>بازی</th>
+                      <th>فروشگاه</th>
+                      <th>ظرفیت</th>
+                      <th>قیمت</th>
+                      <th>موجودی</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {offers.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="admin-empty-cell">
+                          <EmptyState
+                            variant="table"
+                            icon="prices"
+                            title="هنوز موجودی تلگرامی نیست"
+                            description="اول همگام‌سازی کانال‌ها را بزنید تا قیمت‌ها وارد شوند."
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      offers.map((o) => (
+                        <tr key={o.id}>
+                          <td>
+                            <strong>{o.productTitle || o.gameTitle || o.gameId}</strong>
+                            <div className="muted small">
+                              <code>{o.gameId}</code>
+                            </div>
+                          </td>
+                          <td>
+                            {o.storeName || o.storeId}
+                            <div className="muted small">
+                              <code>{o.storeId}</code>
+                            </div>
+                          </td>
+                          <td>{o.capacity ?? o.capacityId ?? '—'}</td>
+                          <td>{formatPrice(o.price)}</td>
+                          <td>{o.inStock !== false ? 'موجود' : 'ناموجود'}</td>
+                          <td className="admin-actions">
+                            <Link className="btn-ghost" to={`/offers?store=${o.storeId || ''}`}>
+                              در قیمت‌ها
+                            </Link>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {storeFilter ? (
+                <Pagination
+                  page={offersPage}
+                  count={offersCount}
+                  pageSize={ADMIN_PAGE_SIZE}
+                  onChange={setOffersPage}
+                />
+              ) : (
+                <p className="muted small">
+                  برای صفحه‌بندی کامل، یک فروشگاه را از فیلتر بالا انتخاب کنید. مجموع تقریبی:{' '}
+                  {offersCount.toLocaleString('fa-IR')} آفر
+                </p>
+              )}
+            </>
+          )}
+        </>
+      ) : loading ? (
         <p className="muted">در حال بارگذاری...</p>
       ) : (
         <>
@@ -254,6 +442,18 @@ export default function AdminTelegramGames() {
                           >
                             همگام‌سازی
                           </button>
+                          {ch.storeId ? (
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              onClick={() => {
+                                setStoreFilter(ch.storeId);
+                                setTab('inventory');
+                              }}
+                            >
+                              موجودی
+                            </button>
+                          ) : null}
                           <button type="button" className="btn-ghost" onClick={() => openEdit(ch)}>
                             ویرایش
                           </button>
