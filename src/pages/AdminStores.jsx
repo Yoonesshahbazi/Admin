@@ -1248,6 +1248,7 @@ function PartnershipsTab({ onActivated }) {
       phone: row.phone || '',
       storeName: row.storeName || '',
       website: row.website || '',
+      telegramChannel: row.telegramChannel || row.telegram_channel || '',
       postalAddress: row.postalAddress || '',
       deliveryDays:
         row.deliveryDays != null
@@ -1279,6 +1280,7 @@ function PartnershipsTab({ onActivated }) {
         phone: form.phone.trim(),
         storeName: form.storeName.trim(),
         website: form.website.trim(),
+        telegramChannel: (form.telegramChannel || '').trim(),
         postalAddress: form.postalAddress.trim(),
         deliveryDays: form.deliveryDays
           ? Number(form.deliveryDays)
@@ -1371,7 +1373,7 @@ function PartnershipsTab({ onActivated }) {
                   <th>نوع</th>
                   <th>فروشگاه / نماینده</th>
                   <th>تماس</th>
-                  <th>سایت / آدرس</th>
+                  <th>سایت / تلگرام / آدرس</th>
                   <th>کنسول‌ها</th>
                   <th>وضعیت</th>
                   <th>تاریخ</th>
@@ -1421,6 +1423,11 @@ function PartnershipsTab({ onActivated }) {
                       ) : (
                         '—'
                       )}
+                      {(r.telegramChannel || r.telegram_channel) ? (
+                        <div className="muted small" dir="ltr">
+                          @{r.telegramChannel || r.telegram_channel}
+                        </div>
+                      ) : null}
                       {r.postalAddress ? (
                         <div className="muted small admin-clip">{r.postalAddress}</div>
                       ) : null}
@@ -1545,6 +1552,15 @@ function PartnershipsTab({ onActivated }) {
                 <input
                   value={form.website}
                   onChange={(e) => setField('website', e.target.value)}
+                  dir="ltr"
+                />
+              </label>
+              <label className="admin-field full">
+                <span>آیدی کانال تلگرام</span>
+                <input
+                  value={form.telegramChannel || ''}
+                  onChange={(e) => setField('telegramChannel', e.target.value)}
+                  placeholder="@OVERLORDZONE"
                   dir="ltr"
                 />
               </label>
