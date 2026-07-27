@@ -648,16 +648,18 @@ function ActiveStoresTab() {
         originUrl: form.originUrl.trim(),
       };
       if ((form.storeKind || 'online') === 'physical') {
-        payload.telegramChannelUsername = (
-          form.telegramChannelUsername || ''
-        ).trim();
-        payload.telegramChannelEnabled = form.telegramChannelEnabled !== false;
+        if (!(form.url || '').trim()) {
+          throw new Error('برای فروشگاه حضوریِ سایت‌دار، آدرس سایت الزامی است.');
+        }
+        if (!(form.address || '').trim()) {
+          throw new Error('آدرس حضوری الزامی است.');
+        }
         payload.crawlerEnabled = false;
         payload.crawlerKey = '';
         payload.referralParam = (form.referralParam || 'ref').trim();
         payload.referralCode = (form.referralCode || 'coremega').trim();
-        // Postback secret stays server-side; never put on public Telegram links.
         payload.postbackSecret = (form.postbackSecret || '').trim();
+        // Telegram crawl channel is managed in «فروشگاه حضوری تلگرام» menu.
       } else {
         payload.referralParam = (form.referralParam || 'ref').trim();
         payload.referralCode = (form.referralCode || '').trim();
@@ -777,7 +779,10 @@ function ActiveStoresTab() {
       <div className="admin-page-head">
         <div>
           <h3 className="admin-section-title">فروشگاه‌های فعال</h3>
-          <p className="muted">{count} فروشگاه تحت پوشش</p>
+          <p className="muted">
+            {count} فروشگاه تحت پوشش — آنلاین، یا حضوری با سایت و آدرس. برای
+            فروشگاه فقط‌تلگرامی از منوی «فروشگاه حضوری تلگرام» استفاده کنید.
+          </p>
         </div>
         <div className="admin-head-actions">
           <button type="button" className="btn-accent" onClick={openCreate}>
@@ -794,7 +799,7 @@ function ActiveStoresTab() {
         >
           <option value="all">همه فروشگاه‌ها</option>
           <option value="online">آنلاین</option>
-          <option value="physical">فروشگاه حضوری (تلگرام)</option>
+          <option value="physical">حضوری (سایت + آدرس)</option>
         </Select>
       </div>
 
@@ -834,7 +839,12 @@ function ActiveStoresTab() {
                     </td>
                     <td>
                       {s.storeKind === 'physical' ? (
-                        <span className="admin-badge soft">حضوری (تلگرام)</span>
+                        <span className="admin-badge soft">
+                          حضوری
+                          {(s.telegramChannelUsername ||
+                            s.telegram_channel_username) &&
+                            ' · تلگرام'}
+                        </span>
                       ) : (
                         <span className="admin-badge">آنلاین</span>
                       )}
@@ -993,27 +1003,33 @@ function ActiveStoresTab() {
                     }));
                   }}
                 >
-                  <option value="online">آنلاین</option>
-                  <option value="physical">حضوری</option>
+                  <option value="online">آنلاین (سایت + کراولر وب)</option>
+                  <option value="physical">حضوری (سایت + آدرس فیزیکی)</option>
                 </Select>
               </div>
+              {form.storeKind === 'physical' ? (
+                <p className="muted small admin-field full">
+                  برای فروشگاهی که هم سایت دارد هم آدرس حضوری. اگر فقط کانال
+                  تلگرام دارید و می‌خواهید موجودی از t.me کراول شود، از منوی
+                  «فروشگاه حضوری تلگرام» ثبت کنید.
+                </p>
+              ) : null}
               <label className="admin-field full">
                 <span>
-                  {form.storeKind === 'physical'
-                    ? 'لینک اصلی ورود مشتری (سایت / تلگرام / اینستا)'
-                    : 'آدرس سایت'}
+                  {form.storeKind === 'physical' ? 'آدرس سایت فروشگاه' : 'آدرس سایت'}
                 </span>
                 <input
                   value={form.url}
                   onChange={(e) => setField('url', e.target.value)}
                   placeholder="https://"
                   dir="ltr"
+                  required={form.storeKind === 'physical'}
                 />
               </label>
               {form.storeKind === 'physical' ? (
                 <>
                   <label className="admin-field">
-                    <span>تلگرام (لینک نمایش)</span>
+                    <span>تلگرام (اختیاری — فقط لینک نمایش)</span>
                     <input
                       value={form.telegramUrl}
                       onChange={(e) => setField('telegramUrl', e.target.value)}
@@ -1022,39 +1038,13 @@ function ActiveStoresTab() {
                     />
                   </label>
                   <label className="admin-field">
-                    <span>اینستاگرام</span>
+                    <span>اینستاگرام (اختیاری)</span>
                     <input
                       value={form.instagramUrl}
                       onChange={(e) => setField('instagramUrl', e.target.value)}
                       placeholder="https://instagram.com/..."
                       dir="ltr"
                     />
-                  </label>
-                  <label className="admin-field full">
-                    <span>یوزرنیم کانال کراول (بدون @)</span>
-                    <input
-                      value={form.telegramChannelUsername || ''}
-                      onChange={(e) =>
-                        setField('telegramChannelUsername', e.target.value)
-                      }
-                      placeholder="gameparadise_official"
-                      dir="ltr"
-                      required={form.storeKind === 'physical'}
-                    />
-                    <span className="muted small">
-                      با ذخیره، کانال تلگرام برای کراول موجودی ساخته/به‌روز
-                      می‌شود. مدیریت کامل‌تر در منوی «کانال تلگرام حضوری».
-                    </span>
-                  </label>
-                  <label className="admin-check">
-                    <input
-                      type="checkbox"
-                      checked={form.telegramChannelEnabled !== false}
-                      onChange={(e) =>
-                        setField('telegramChannelEnabled', e.target.checked)
-                      }
-                    />
-                    <span>کراول این کانال فعال باشد</span>
                   </label>
                 </>
               ) : null}
@@ -1070,12 +1060,21 @@ function ActiveStoresTab() {
                 />
               </label>
               <label className="admin-field full">
-                <span>آدرس حضوری / پستی</span>
+                <span>
+                  {form.storeKind === 'physical'
+                    ? 'آدرس حضوری'
+                    : 'آدرس حضوری / پستی'}
+                </span>
                 <textarea
                   rows={2}
                   value={form.address || ''}
                   onChange={(e) => setField('address', e.target.value)}
-                  placeholder="برای فروشگاه حضوری یا نمایش روی نقشه"
+                  placeholder={
+                    form.storeKind === 'physical'
+                      ? 'آدرس فروشگاه حضوری برای نمایش به مشتری'
+                      : 'اختیاری — برای فروشگاه حضوری یا نمایش روی نقشه'
+                  }
+                  required={form.storeKind === 'physical'}
                 />
               </label>
               {editingId ? (
@@ -1135,9 +1134,9 @@ function ActiveStoresTab() {
               </label>
               {form.storeKind === 'physical' ? (
                 <MoreInfo className="admin-field full">
-                  فروشگاه حضوری از کراولر وب‌سایت آنلاین استفاده نمی‌کند. موجودی از
-                  کانال عمومی تلگرام (صفحه «فروشگاه‌های حضوری») همگام می‌شود؛ اکسل
-                  فروشنده هم همچنان قابل استفاده است.
+                  این نوع برای فروشگاه حضوری با سایت و آدرس است. کراول موجودی از
+                  کانال تلگرام را از منوی جداگانه «فروشگاه حضوری تلگرام» مدیریت
+                  کنید.
                 </MoreInfo>
               ) : (
                 <>

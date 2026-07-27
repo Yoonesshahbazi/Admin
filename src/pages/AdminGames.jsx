@@ -393,7 +393,7 @@ export default function AdminGames() {
         <Select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
           <option value="all">همه منابع</option>
           <option value="online">فروشگاه آنلاین</option>
-          <option value="physical">بازی‌های تلگرامی (حضوری)</option>
+          <option value="physical">حضوری (سایت + آدرس)</option>
         </Select>
       </div>
 
