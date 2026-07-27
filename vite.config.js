@@ -9,6 +9,12 @@ export default defineConfig({
       include: '**/*.svg?react',
     }),
   ],
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.js'],
+    css: false,
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,
