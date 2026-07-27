@@ -221,6 +221,7 @@ export default function AdminGames() {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [consoleFilter, setConsoleFilter] = useState('all');
+  const [kindFilter, setKindFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [form, setForm] = useState(null);
@@ -231,7 +232,7 @@ export default function AdminGames() {
 
   useEffect(() => {
     setPage(1);
-  }, [q, consoleFilter]);
+  }, [q, consoleFilter, kindFilter]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -240,6 +241,7 @@ export default function AdminGames() {
       const data = await adminApi.listGames({
         q: q.trim() || undefined,
         console: consoleFilter,
+        store_kind: kindFilter !== 'all' ? kindFilter : undefined,
         page,
         page_size: ADMIN_PAGE_SIZE,
       });
@@ -251,7 +253,7 @@ export default function AdminGames() {
     } finally {
       setLoading(false);
     }
-  }, [q, consoleFilter, page]);
+  }, [q, consoleFilter, kindFilter, page]);
 
   useEffect(() => {
     load();
@@ -365,6 +367,8 @@ export default function AdminGames() {
           <h2>بازی‌ها</h2>
           <MoreInfo>
             مدیریت کاتالوگ بازی‌ها، لیبل‌های ویژه و اتصال اولیه به فروشگاه.
+            با فیلتر «بازی‌های تلگرامی» فقط بازی‌هایی که از فروشگاه حضوری
+            تلگرام قیمت دارند دیده می‌شوند.
           </MoreInfo>
         </div>
         <div className="admin-head-actions">
@@ -385,6 +389,11 @@ export default function AdminGames() {
           <option value="all">همه کنسول‌ها</option>
           <option value="playstation">PlayStation</option>
           <option value="xbox">Xbox</option>
+        </Select>
+        <Select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
+          <option value="all">همه منابع</option>
+          <option value="online">فروشگاه آنلاین</option>
+          <option value="physical">بازی‌های تلگرامی (حضوری)</option>
         </Select>
       </div>
 

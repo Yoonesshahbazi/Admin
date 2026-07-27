@@ -48,7 +48,7 @@ function statusLabel(status) {
 }
 
 export default function AdminTelegramGames() {
-  const [tab, setTab] = useState('inventory');
+  const [tab, setTab] = useState('channels');
   const [items, setItems] = useState([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -246,10 +246,10 @@ export default function AdminTelegramGames() {
     <div className="admin-page">
       <div className="admin-page-head">
         <div>
-          <h2>بازی‌های تلگرامی</h2>
+          <h2>کانال تلگرام حضوری</h2>
           <MoreInfo>
-            کانال‌های عمومی فروش حضوری از t.me کراول می‌شوند و موجودی ظرفیت
-            Z1/Z2/Z3 به‌صورت فروشگاه حضوری ذخیره می‌شود. تب «موجودی» همان
+            اینجا کانال‌های t.me فروش حضوری را اضافه، ویرایش یا حذف کنید.
+            بعد از ذخیره، همگام‌سازی موجودی ظرفیت‌ها را بزنید. تب «موجودی»
             قیمت‌های ذخیره‌شده را نشان می‌دهد.
           </MoreInfo>
         </div>
@@ -268,8 +268,8 @@ export default function AdminTelegramGames() {
         value={tab}
         onChange={setTab}
         items={[
-          { id: 'inventory', label: 'موجودی بازی‌ها', icon: 'prices', count: offersCount || null },
           { id: 'channels', label: 'کانال‌ها', icon: 'sync', count: count || null },
+          { id: 'inventory', label: 'موجودی بازی‌ها', icon: 'prices', count: offersCount || null },
         ]}
       />
 

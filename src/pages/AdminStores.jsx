@@ -29,6 +29,9 @@ const EMPTY = {
   crawlerKey: '',
   apiBaseUrl: '',
   originUrl: '',
+  telegramChannelId: null,
+  telegramChannelUsername: '',
+  telegramChannelEnabled: true,
 };
 
 const CONSOLE_LABELS = {
@@ -71,6 +74,16 @@ function toForm(store) {
     crawlerKey: store.crawlerKey || '',
     apiBaseUrl: store.apiBaseUrl || '',
     originUrl: store.originUrl || '',
+    telegramChannelId:
+      store.telegramChannelId ?? store.telegram_channel_id ?? null,
+    telegramChannelUsername:
+      store.telegramChannelUsername ||
+      store.telegram_channel_username ||
+      '',
+    telegramChannelEnabled:
+      store.telegramChannelEnabled ??
+      store.telegram_channel_enabled ??
+      true,
   };
 }
 
@@ -561,6 +574,7 @@ function ActiveStoresTab() {
   const [items, setItems] = useState([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
+  const [kindFilter, setKindFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [form, setForm] = useState(null);
@@ -568,6 +582,10 @@ function ActiveStoresTab() {
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState('');
   const [partnerStore, setPartnerStore] = useState(null);
+
+  useEffect(() => {
+    setPage(1);
+  }, [kindFilter]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -577,6 +595,7 @@ function ActiveStoresTab() {
         page,
         page_size: ADMIN_PAGE_SIZE,
         isActive: '1',
+        kind: kindFilter !== 'all' ? kindFilter : undefined,
       });
       const { results, count: total } = unwrapList(data);
       setItems(results);
@@ -586,7 +605,7 @@ function ActiveStoresTab() {
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, [page, kindFilter]);
 
   useEffect(() => {
     load();
@@ -631,6 +650,12 @@ function ActiveStoresTab() {
         apiBaseUrl: form.apiBaseUrl.trim(),
         originUrl: form.originUrl.trim(),
       };
+      if ((form.storeKind || 'online') === 'physical') {
+        payload.telegramChannelUsername = (
+          form.telegramChannelUsername || ''
+        ).trim();
+        payload.telegramChannelEnabled = form.telegramChannelEnabled !== false;
+      }
       if (editingId) {
         await adminApi.updateStore(editingId, payload);
       } else {
@@ -678,6 +703,57 @@ function ActiveStoresTab() {
     }
   };
 
+  const onCrawlTelegram = async (store) => {
+    const channelId =
+      store.telegramChannelId ?? store.telegram_channel_id ?? null;
+    if (!channelId) {
+      setError(
+        'برای این فروشگاه کانال تلگرام تعریف نشده. اول ویرایش کنید و یوزرنیم کانال را ذخیره کنید.'
+      );
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const result = await adminApi.syncTelegramChannel(channelId);
+      setSuccess(
+        result.ok === false
+          ? `خطا: ${result.error || 'ناموفق'}`
+          : `کراول تلگرام «${store.nameFa || store.name}»: ${result.games || 0} بازی`
+      );
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onDeleteTelegramChannel = async (store) => {
+    const channelId =
+      store.telegramChannelId ?? store.telegram_channel_id ?? null;
+    if (!channelId) return;
+    if (
+      !window.confirm(
+        `کانال تلگرام این فروشگاه حذف شود؟ (خود فروشگاه حذف نمی‌شود)`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await adminApi.deleteTelegramChannel(channelId);
+      setSuccess('کانال تلگرام حذف شد.');
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const crawlStatusLabel = (s) => {
     const st = s.lastCrawlStatus || s.last_crawl_status || '';
     if (st === 'ok') return { text: 'سالم', cls: 'admin-badge success' };
@@ -701,6 +777,18 @@ function ActiveStoresTab() {
             فروشگاه جدید
           </button>
         </div>
+      </div>
+
+      <div className="admin-toolbar">
+        <Select
+          value={kindFilter}
+          onChange={(e) => setKindFilter(e.target.value)}
+          aria-label="فیلتر نوع فروشگاه"
+        >
+          <option value="all">همه فروشگاه‌ها</option>
+          <option value="online">آنلاین</option>
+          <option value="physical">فروشگاه حضوری (تلگرام)</option>
+        </Select>
       </div>
 
       {error && <div className="admin-alert">{error}</div>}
@@ -739,10 +827,19 @@ function ActiveStoresTab() {
                     </td>
                     <td>
                       {s.storeKind === 'physical' ? (
-                        <span className="admin-badge soft">حضوری</span>
+                        <span className="admin-badge soft">حضوری (تلگرام)</span>
                       ) : (
                         <span className="admin-badge">آنلاین</span>
                       )}
+                      {s.storeKind === 'physical' &&
+                      (s.telegramChannelUsername ||
+                        s.telegram_channel_username) ? (
+                        <div className="muted small" dir="ltr">
+                          @
+                          {s.telegramChannelUsername ||
+                            s.telegram_channel_username}
+                        </div>
+                      ) : null}
                     </td>
                     <td>
                       {(s.likesCount ?? s.likes_count ?? 0).toLocaleString('fa-IR')}
@@ -802,7 +899,29 @@ function ActiveStoresTab() {
                           >
                             کراول
                           </button>
-                        ) : null}
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              disabled={busy}
+                              onClick={() => onCrawlTelegram(s)}
+                            >
+                              کراول تلگرام
+                            </button>
+                            {(s.telegramChannelId ||
+                              s.telegram_channel_id) && (
+                              <button
+                                type="button"
+                                className="btn-danger"
+                                disabled={busy}
+                                onClick={() => onDeleteTelegramChannel(s)}
+                              >
+                                حذف کانال
+                              </button>
+                            )}
+                          </>
+                        )}
                         <button type="button" className="btn-danger" onClick={() => onDelete(s.id)}>
                           حذف
                         </button>
@@ -887,7 +1006,7 @@ function ActiveStoresTab() {
               {form.storeKind === 'physical' ? (
                 <>
                   <label className="admin-field">
-                    <span>تلگرام</span>
+                    <span>تلگرام (لینک نمایش)</span>
                     <input
                       value={form.telegramUrl}
                       onChange={(e) => setField('telegramUrl', e.target.value)}
@@ -903,6 +1022,32 @@ function ActiveStoresTab() {
                       placeholder="https://instagram.com/..."
                       dir="ltr"
                     />
+                  </label>
+                  <label className="admin-field full">
+                    <span>یوزرنیم کانال کراول (بدون @)</span>
+                    <input
+                      value={form.telegramChannelUsername || ''}
+                      onChange={(e) =>
+                        setField('telegramChannelUsername', e.target.value)
+                      }
+                      placeholder="gameparadise_official"
+                      dir="ltr"
+                      required={form.storeKind === 'physical'}
+                    />
+                    <span className="muted small">
+                      با ذخیره، کانال تلگرام برای کراول موجودی ساخته/به‌روز
+                      می‌شود. مدیریت کامل‌تر در منوی «کانال تلگرام حضوری».
+                    </span>
+                  </label>
+                  <label className="admin-check">
+                    <input
+                      type="checkbox"
+                      checked={form.telegramChannelEnabled !== false}
+                      onChange={(e) =>
+                        setField('telegramChannelEnabled', e.target.checked)
+                      }
+                    />
+                    <span>کراول این کانال فعال باشد</span>
                   </label>
                 </>
               ) : null}
