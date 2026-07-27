@@ -636,9 +636,6 @@ function ActiveStoresTab() {
         telegramUrl: (form.telegramUrl || '').trim(),
         instagramUrl: (form.instagramUrl || '').trim(),
         logo: (form.logo || '').trim(),
-        referralParam: (form.referralParam || 'ref').trim(),
-        referralCode: (form.referralCode || '').trim(),
-        postbackSecret: (form.postbackSecret || '').trim(),
         isActive: form.isActive,
         storeKind: form.storeKind || 'online',
         deliveryDays: form.deliveryDays
@@ -655,6 +652,16 @@ function ActiveStoresTab() {
           form.telegramChannelUsername || ''
         ).trim();
         payload.telegramChannelEnabled = form.telegramChannelEnabled !== false;
+        payload.crawlerEnabled = false;
+        payload.crawlerKey = '';
+        // Online-partner tracking fields are not used for Telegram physical shops.
+        payload.referralParam = '';
+        payload.referralCode = '';
+        payload.postbackSecret = '';
+      } else {
+        payload.referralParam = (form.referralParam || 'ref').trim();
+        payload.referralCode = (form.referralCode || '').trim();
+        payload.postbackSecret = (form.postbackSecret || '').trim();
       }
       if (editingId) {
         await adminApi.updateStore(editingId, payload);
@@ -1084,31 +1091,40 @@ function ActiveStoresTab() {
                 placeholder="/stores/….png یا https://…"
                 previewClassName="admin-thumb"
               />
-              <label className="admin-field">
-                <span>پارامتر رفرال</span>
-                <input
-                  value={form.referralParam}
-                  onChange={(e) => setField('referralParam', e.target.value)}
-                  placeholder="ref"
-                />
-              </label>
-              <label className="admin-field">
-                <span>کد رفرال</span>
-                <input
-                  value={form.referralCode}
-                  onChange={(e) => setField('referralCode', e.target.value)}
-                  placeholder="coremega"
-                />
-              </label>
-              <label className="admin-field full">
-                <span>رمز پست‌بک تبدیل (اختیاری)</span>
-                <input
-                  value={form.postbackSecret}
-                  onChange={(e) => setField('postbackSecret', e.target.value)}
-                  placeholder="اگر پر باشد، شریک باید همین secret را بفرستد"
-                  dir="ltr"
-                />
-              </label>
+              {form.storeKind !== 'physical' ? (
+                <>
+                  <label className="admin-field">
+                    <span>پارامتر رفرال</span>
+                    <input
+                      value={form.referralParam}
+                      onChange={(e) => setField('referralParam', e.target.value)}
+                      placeholder="ref"
+                    />
+                  </label>
+                  <label className="admin-field">
+                    <span>کد رفرال</span>
+                    <input
+                      value={form.referralCode}
+                      onChange={(e) => setField('referralCode', e.target.value)}
+                      placeholder="coremega"
+                    />
+                  </label>
+                  <label className="admin-field full">
+                    <span>رمز پست‌بک تبدیل (اختیاری)</span>
+                    <input
+                      value={form.postbackSecret}
+                      onChange={(e) => setField('postbackSecret', e.target.value)}
+                      placeholder="اگر پر باشد، شریک باید همین secret را بفرستد"
+                      dir="ltr"
+                    />
+                  </label>
+                </>
+              ) : (
+                <p className="muted small admin-field full">
+                  پارامتر/کد رفرال، کلید کراولر وب و رمز پست‌بک مخصوص فروشگاه‌های
+                  آنلاین است و برای فروشگاه حضوری تلگرام لازم نیست.
+                </p>
+              )}
               <label className="admin-check">
                 <input
                   type="checkbox"
@@ -1119,8 +1135,9 @@ function ActiveStoresTab() {
               </label>
               {form.storeKind === 'physical' ? (
                 <MoreInfo className="admin-field full">
-                  فروشگاه حضوری وارد سیستم کراول نمی‌شود. به‌روزرسانی قیمت، موجودی و
-                  ظرفیت بازی‌ها فقط از پنل فروشنده (اکسل) انجام می‌شود.
+                  فروشگاه حضوری از کراولر وب‌سایت آنلاین استفاده نمی‌کند. موجودی از
+                  کانال عمومی تلگرام (صفحه «فروشگاه‌های حضوری») همگام می‌شود؛ اکسل
+                  فروشنده هم همچنان قابل استفاده است.
                 </MoreInfo>
               ) : (
                 <>

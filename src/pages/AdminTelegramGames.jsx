@@ -9,21 +9,28 @@ import ModalCloseButton from '../components/ModalCloseButton';
 import ModalSheet from '../components/ModalSheet';
 import SegmentedTabs from '../components/SegmentedTabs';
 import Select from '../components/Select';
+import ImageUploadField from '../components/ImageUploadField';
 
 const EMPTY = {
+  nameFa: '',
+  name: '',
   username: '',
-  title: '',
+  deliveryDays: '',
+  address: '',
+  logo: '',
   enabled: true,
-  sortOrder: 0,
+  storeId: '',
+  channelId: null,
 };
 
-function toForm(ch) {
-  return {
-    username: ch.username || '',
-    title: ch.title || '',
-    enabled: ch.enabled !== false,
-    sortOrder: ch.sortOrder ?? 0,
-  };
+function slugStoreId(username) {
+  const base = String(username || '')
+    .trim()
+    .replace(/^@/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `tg-${base || 'telegram'}`.slice(0, 64);
 }
 
 function formatDate(value) {
@@ -103,7 +110,6 @@ export default function AdminTelegramGames() {
     setOffersLoading(true);
     setError('');
     try {
-      // If a specific store is selected, filter by it; else fetch per store and merge first page.
       if (storeFilter) {
         const data = await adminApi.listOffers({
           page: offersPage,
@@ -114,19 +120,17 @@ export default function AdminTelegramGames() {
         setOffers(results);
         setOffersCount(total);
       } else {
-        // Load first page of each telegram store (capped) for overview
         const chunks = await Promise.all(
           tgStores.slice(0, 8).map((s) =>
             adminApi.listOffers({ page: 1, page_size: 50, store: s.id }).then((data) => {
-              const { results, count: total } = unwrapList(data);
-              return { results, total, storeId: s.id };
+              const { results } = unwrapList(data);
+              return results;
             })
           )
         );
-        const merged = chunks.flatMap((c) => c.results || []);
-        merged.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+        const merged = chunks.flat();
         setOffers(merged.slice(0, ADMIN_PAGE_SIZE));
-        setOffersCount(chunks.reduce((sum, c) => sum + (c.total || 0), 0));
+        setOffersCount(merged.length);
       }
     } catch (e) {
       setError(e.message);
@@ -140,10 +144,8 @@ export default function AdminTelegramGames() {
   }, [loadChannels]);
 
   useEffect(() => {
-    if (tab === 'inventory' && items.length) {
-      loadOffers();
-    }
-  }, [tab, items, loadOffers]);
+    if (tab === 'inventory') loadOffers();
+  }, [tab, loadOffers]);
 
   useEffect(() => {
     setOffersPage(1);
@@ -154,9 +156,45 @@ export default function AdminTelegramGames() {
     setForm({ ...EMPTY });
   };
 
-  const openEdit = (ch) => {
+  const openEdit = async (ch) => {
     setEditingId(ch.id);
-    setForm(toForm(ch));
+    setBusy(true);
+    setError('');
+    try {
+      let store = null;
+      if (ch.storeId) {
+        store = await adminApi.getStore(ch.storeId);
+      }
+      setForm({
+        nameFa: store?.nameFa || store?.name_fa || ch.storeName || ch.title || '',
+        name: store?.name || ch.title || ch.username || '',
+        username: ch.username || '',
+        deliveryDays:
+          store?.deliveryDays != null
+            ? String(store.deliveryDays)
+            : store?.delivery_days != null
+              ? String(store.delivery_days)
+              : '',
+        address: store?.address || '',
+        logo: store?.logo || '',
+        enabled: ch.enabled !== false,
+        storeId: ch.storeId || '',
+        channelId: ch.id,
+      });
+    } catch (err) {
+      setError(err.message || 'بارگذاری فروشگاه ناموفق بود');
+      setForm({
+        ...EMPTY,
+        nameFa: ch.storeName || ch.title || '',
+        name: ch.title || ch.username || '',
+        username: ch.username || '',
+        enabled: ch.enabled !== false,
+        storeId: ch.storeId || '',
+        channelId: ch.id,
+      });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const closeForm = () => setForm(null);
@@ -167,18 +205,41 @@ export default function AdminTelegramGames() {
     setError('');
     setSuccess('');
     try {
-      const payload = {
-        username: form.username.trim().replace(/^@/, ''),
-        title: form.title.trim(),
-        enabled: form.enabled,
-        sortOrder: Number(form.sortOrder) || 0,
+      const username = form.username.trim().replace(/^@/, '');
+      if (!username) throw new Error('آی‌دی تلگرام الزامی است.');
+      const nameFa = form.nameFa.trim();
+      const name = form.name.trim() || nameFa;
+      if (!nameFa) throw new Error('نام فارسی فروشگاه الزامی است.');
+
+      const tgUrl = `https://t.me/${username}`;
+      const storePayload = {
+        name,
+        nameFa,
+        storeKind: 'physical',
+        telegramUrl: tgUrl,
+        url: tgUrl,
+        deliveryDays: form.deliveryDays ? Number(form.deliveryDays) : null,
+        address: (form.address || '').trim(),
+        logo: (form.logo || '').trim(),
+        isActive: true,
+        crawlerEnabled: false,
+        telegramChannelUsername: username,
+        telegramChannelEnabled: form.enabled !== false,
       };
-      if (editingId) {
-        await adminApi.updateTelegramChannel(editingId, payload);
-        setSuccess('کانال به‌روزرسانی شد.');
+
+      if (editingId && form.storeId) {
+        await adminApi.updateStore(form.storeId, storePayload);
+        await adminApi.updateTelegramChannel(editingId, {
+          title: nameFa,
+          enabled: form.enabled !== false,
+        });
+        setSuccess('فروشگاه حضوری به‌روزرسانی شد.');
       } else {
-        await adminApi.createTelegramChannel(payload);
-        setSuccess('کانال اضافه شد.');
+        const storeId = slugStoreId(username);
+        await adminApi.createStore({ ...storePayload, id: storeId });
+        setSuccess(
+          'فروشگاه حضوری اضافه شد. از این به بعد در /crawl_telegram و همگام‌سازی قابل کراول است.'
+        );
       }
       closeForm();
       await loadChannels();
@@ -190,7 +251,13 @@ export default function AdminTelegramGames() {
   };
 
   const onDelete = async (ch) => {
-    if (!window.confirm(`کانال @${ch.username} حذف شود؟`)) return;
+    if (
+      !window.confirm(
+        `فروشگاه/کانال @${ch.username} حذف شود؟\n(موجودی قیمت‌های قبلی ممکن است باقی بماند)`
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     try {
       await adminApi.deleteTelegramChannel(ch.id);
@@ -246,11 +313,11 @@ export default function AdminTelegramGames() {
     <div className="admin-page">
       <div className="admin-page-head">
         <div>
-          <h2>کانال تلگرام حضوری</h2>
+          <h2>فروشگاه‌های حضوری (تلگرام)</h2>
           <MoreInfo>
-            اینجا کانال‌های t.me فروش حضوری را اضافه، ویرایش یا حذف کنید.
-            بعد از ذخیره، همگام‌سازی موجودی ظرفیت‌ها را بزنید. تب «موجودی»
-            قیمت‌های ذخیره‌شده را نشان می‌دهد.
+            فروشگاه حضوری جدید را با نام، آی‌دی تلگرام، زمان تحویل، آدرس و لوگو
+            ثبت کنید. بعد از ذخیره، کراولر تلگرام (ربات /crawl_telegram و دکمه
+            همگام‌سازی) می‌تواند موجودی را از کانال عمومی t.me بخواند.
           </MoreInfo>
         </div>
         <div className="admin-actions-inner">
@@ -258,18 +325,23 @@ export default function AdminTelegramGames() {
             همگام‌سازی همه
           </button>
           <button type="button" className="btn-accent" onClick={openCreate}>
-            کانال جدید
+            فروشگاه حضوری جدید
           </button>
         </div>
       </div>
 
       <SegmentedTabs
-        ariaLabel="بخش بازی‌های تلگرامی"
+        ariaLabel="بخش فروشگاه حضوری تلگرام"
         value={tab}
         onChange={setTab}
         items={[
-          { id: 'channels', label: 'کانال‌ها', icon: 'sync', count: count || null },
-          { id: 'inventory', label: 'موجودی بازی‌ها', icon: 'prices', count: offersCount || null },
+          { id: 'channels', label: 'فروشگاه‌ها', icon: 'shop', count: count || null },
+          {
+            id: 'inventory',
+            label: 'موجودی بازی‌ها',
+            icon: 'prices',
+            count: offersCount || null,
+          },
         ]}
       />
 
@@ -297,11 +369,13 @@ export default function AdminTelegramGames() {
               disabled={offersLoading || busy}
               onClick={() => loadOffers()}
             >
-              تازه‌سازی موجودی
+              تازه‌سازی
             </button>
+            <Link className="btn-ghost" to="/offers">
+              قیمت‌ها
+            </Link>
           </div>
-
-          {loading || offersLoading ? (
+          {offersLoading ? (
             <p className="muted">در حال بارگذاری موجودی...</p>
           ) : (
             <>
@@ -314,44 +388,28 @@ export default function AdminTelegramGames() {
                       <th>ظرفیت</th>
                       <th>قیمت</th>
                       <th>موجودی</th>
-                      <th />
                     </tr>
                   </thead>
                   <tbody>
                     {offers.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="admin-empty-cell">
+                        <td colSpan={5} className="admin-empty-cell">
                           <EmptyState
                             variant="table"
                             icon="prices"
-                            title="هنوز موجودی تلگرامی نیست"
-                            description="اول همگام‌سازی کانال‌ها را بزنید تا قیمت‌ها وارد شوند."
+                            title="موجودی نیست"
+                            description="اول همگام‌سازی کانال را بزنید."
                           />
                         </td>
                       </tr>
                     ) : (
                       offers.map((o) => (
                         <tr key={o.id}>
-                          <td>
-                            <strong>{o.productTitle || o.gameTitle || o.gameId}</strong>
-                            <div className="muted small">
-                              <code>{o.gameId}</code>
-                            </div>
-                          </td>
-                          <td>
-                            {o.storeName || o.storeId}
-                            <div className="muted small">
-                              <code>{o.storeId}</code>
-                            </div>
-                          </td>
-                          <td>{o.capacity ?? o.capacityId ?? '—'}</td>
+                          <td>{o.gameTitle || o.game_title || o.gameId || '—'}</td>
+                          <td>{o.storeName || o.store_name || o.storeId || '—'}</td>
+                          <td>Z{o.capacityId ?? o.capacity_id ?? o.capacity ?? '—'}</td>
                           <td>{formatPrice(o.price)}</td>
-                          <td>{o.inStock !== false ? 'موجود' : 'ناموجود'}</td>
-                          <td className="admin-actions">
-                            <Link className="btn-ghost" to={`/offers?store=${o.storeId || ''}`}>
-                              در قیمت‌ها
-                            </Link>
-                          </td>
+                          <td>{o.inStock || o.in_stock ? 'بله' : 'خیر'}</td>
                         </tr>
                       ))
                     )}
@@ -365,12 +423,7 @@ export default function AdminTelegramGames() {
                   pageSize={ADMIN_PAGE_SIZE}
                   onChange={setOffersPage}
                 />
-              ) : (
-                <p className="muted small">
-                  برای صفحه‌بندی کامل، یک فروشگاه را از فیلتر بالا انتخاب کنید. مجموع تقریبی:{' '}
-                  {offersCount.toLocaleString('fa-IR')} آفر
-                </p>
-              )}
+              ) : null}
             </>
           )}
         </>
@@ -382,24 +435,22 @@ export default function AdminTelegramGames() {
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>یوزرنیم</th>
-                  <th>عنوان</th>
                   <th>فروشگاه</th>
-                  <th>فعال</th>
-                  <th>آخرین کراول</th>
-                  <th>وضعیت</th>
+                  <th>آی‌دی تلگرام</th>
+                  <th>وضعیت کراول</th>
+                  <th>آخرین همگام‌سازی</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
                 {items.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="admin-empty-cell">
+                    <td colSpan={5} className="admin-empty-cell">
                       <EmptyState
                         variant="table"
-                        icon="sync"
-                        title="هنوز کانالی ثبت نشده"
-                        description="کانال عمومی فروش را اضافه کنید یا همگام‌سازی را بزنید تا پیش‌فرض‌ها ساخته شوند."
+                        icon="shop"
+                        title="فروشگاه حضوری ثبت نشده"
+                        description="با «فروشگاه حضوری جدید» شروع کنید."
                       />
                     </td>
                   </tr>
@@ -407,40 +458,39 @@ export default function AdminTelegramGames() {
                   items.map((ch) => (
                     <tr key={ch.id}>
                       <td>
-                        <a
-                          href={ch.telegramUrl || `https://t.me/${ch.username}`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          @{ch.username}
-                        </a>
-                      </td>
-                      <td>
-                        <strong>{ch.title || ch.username}</strong>
-                      </td>
-                      <td>
-                        <code>{ch.storeId || '—'}</code>
-                        {ch.storeName ? (
-                          <div className="muted small">{ch.storeName}</div>
+                        <strong>{ch.storeName || ch.title || ch.username}</strong>
+                        {ch.storeId ? (
+                          <div className="muted small">
+                            <code>{ch.storeId}</code>
+                          </div>
                         ) : null}
                       </td>
-                      <td>{ch.enabled !== false ? 'بله' : 'خیر'}</td>
-                      <td>{formatDate(ch.lastCrawledAt)}</td>
+                      <td dir="ltr">@{ch.username}</td>
                       <td>
-                        <div>{statusLabel(ch.lastStatus)}</div>
-                        {ch.lastNote ? (
-                          <div className="muted small">{ch.lastNote}</div>
+                        <span className="admin-badge soft">
+                          {statusLabel(ch.lastStatus || ch.last_status)}
+                        </span>
+                        {ch.enabled === false ? (
+                          <div className="muted small">غیرفعال</div>
                         ) : null}
+                      </td>
+                      <td>
+                        {formatDate(ch.lastCrawledAt || ch.last_crawled_at)}
+                        {(ch.lastNote || ch.last_note) && (
+                          <div className="muted small admin-clip">
+                            {ch.lastNote || ch.last_note}
+                          </div>
+                        )}
                       </td>
                       <td className="admin-actions">
                         <div className="admin-actions-inner">
                           <button
                             type="button"
-                            className="btn-ghost"
+                            className="btn-accent"
                             disabled={busy}
                             onClick={() => onSyncOne(ch)}
                           >
-                            همگام‌سازی
+                            کراول
                           </button>
                           {ch.storeId ? (
                             <button
@@ -454,7 +504,11 @@ export default function AdminTelegramGames() {
                               موجودی
                             </button>
                           ) : null}
-                          <button type="button" className="btn-ghost" onClick={() => openEdit(ch)}>
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            onClick={() => openEdit(ch)}
+                          >
                             ویرایش
                           </button>
                           <button
@@ -480,43 +534,79 @@ export default function AdminTelegramGames() {
         <ModalSheet onClose={closeForm}>
           <form className="admin-modal" onSubmit={onSave}>
             <div className="admin-modal-head">
-              <h3>{editingId ? 'ویرایش کانال تلگرام' : 'کانال تلگرام جدید'}</h3>
+              <h3>
+                {editingId ? 'ویرایش فروشگاه حضوری' : 'فروشگاه حضوری جدید'}
+              </h3>
               <ModalCloseButton onClick={closeForm} />
             </div>
             <div className="admin-form-grid">
               <label className="admin-field">
-                <span>یوزرنیم کانال</span>
+                <span>نام فارسی فروشگاه</span>
+                <input
+                  value={form.nameFa}
+                  onChange={(e) => setField('nameFa', e.target.value)}
+                  required
+                  placeholder="مثلاً گیم پردایس"
+                />
+              </label>
+              <label className="admin-field">
+                <span>نام انگلیسی فروشگاه</span>
+                <input
+                  value={form.name}
+                  onChange={(e) => setField('name', e.target.value)}
+                  placeholder="Game Paradise"
+                  dir="ltr"
+                />
+              </label>
+              <label className="admin-field full">
+                <span>آی‌دی تلگرام کانال (بدون @)</span>
                 <input
                   value={form.username}
                   onChange={(e) => setField('username', e.target.value)}
                   required
                   disabled={!!editingId}
-                  placeholder="مثلاً gameparadise_official"
+                  placeholder="gameparadise_official"
+                  dir="ltr"
                 />
+                <span className="muted small">
+                  کانال باید عمومی باشد تا کراولر بتواند از t.me/s/… بخواند.
+                </span>
               </label>
               <label className="admin-field">
-                <span>عنوان نمایشی</span>
-                <input
-                  value={form.title}
-                  onChange={(e) => setField('title', e.target.value)}
-                  placeholder="نام فروشگاه"
-                />
-              </label>
-              <label className="admin-field">
-                <span>ترتیب</span>
+                <span>مدت زمان تحویل (روز)</span>
                 <input
                   type="number"
-                  value={form.sortOrder}
-                  onChange={(e) => setField('sortOrder', e.target.value)}
+                  min={1}
+                  max={60}
+                  value={form.deliveryDays}
+                  onChange={(e) => setField('deliveryDays', e.target.value)}
+                  placeholder="مثلاً ۲"
                 />
               </label>
+              <label className="admin-field full">
+                <span>آدرس حضوری</span>
+                <textarea
+                  rows={2}
+                  value={form.address}
+                  onChange={(e) => setField('address', e.target.value)}
+                  placeholder="آدرس فروشگاه برای نمایش به مشتری"
+                />
+              </label>
+              <ImageUploadField
+                label="لوگو فروشگاه"
+                value={form.logo}
+                onChange={(v) => setField('logo', v)}
+                folder="stores"
+                placeholder="/stores/….png یا https://…"
+                previewClassName="admin-thumb"
+              />
               <label className="admin-check">
                 <input
                   type="checkbox"
-                  checked={form.enabled}
+                  checked={form.enabled !== false}
                   onChange={(e) => setField('enabled', e.target.checked)}
                 />
-                فعال برای کراول
+                فعال برای کراول تلگرام
               </label>
             </div>
             <div className="admin-modal-actions">
@@ -524,7 +614,7 @@ export default function AdminTelegramGames() {
                 انصراف
               </button>
               <button type="submit" className="btn-accent" disabled={busy}>
-                {busy ? '...' : 'ذخیره'}
+                {busy ? '...' : editingId ? 'ذخیره تغییرات' : 'ثبت فروشگاه'}
               </button>
             </div>
           </form>

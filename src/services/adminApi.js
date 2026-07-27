@@ -55,6 +55,9 @@ export const adminApi = {
   listStores(params) {
     return get('/manage/stores/', params);
   },
+  getStore(id) {
+    return get(`/manage/stores/${id}/`);
+  },
   createStore(payload) {
     return post('/manage/stores/', payload);
   },
@@ -208,6 +211,9 @@ export const adminApi = {
 
   listBlogPosts(params) {
     return get('/manage/blog-posts/', params);
+  },
+  createBlogPost(payload) {
+    return post('/manage/blog-posts/', payload);
   },
   updateBlogPost(slug, payload) {
     return patch(`/manage/blog-posts/${slug}/`, payload);
