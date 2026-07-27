@@ -970,7 +970,7 @@ function ActiveStoresTab() {
                     value={form.id}
                     onChange={(e) => setField('id', e.target.value)}
                     required
-                    placeholder="مثلاً yungcenter"
+                    placeholder="مثلاً coremega"
                   />
                 </label>
               )}
@@ -980,6 +980,7 @@ function ActiveStoresTab() {
                   value={form.name}
                   onChange={(e) => setField('name', e.target.value)}
                   required
+                  placeholder="Coremega"
                 />
               </label>
               <label className="admin-field">
@@ -988,6 +989,7 @@ function ActiveStoresTab() {
                   value={form.nameFa}
                   onChange={(e) => setField('nameFa', e.target.value)}
                   required
+                  placeholder="کورمگا"
                 />
               </label>
               <div className="admin-field">
@@ -1021,7 +1023,7 @@ function ActiveStoresTab() {
                 <input
                   value={form.url}
                   onChange={(e) => setField('url', e.target.value)}
-                  placeholder="https://"
+                  placeholder="https://coremega.ir"
                   dir="ltr"
                   required={form.storeKind === 'physical'}
                 />
@@ -1033,7 +1035,7 @@ function ActiveStoresTab() {
                     <input
                       value={form.telegramUrl}
                       onChange={(e) => setField('telegramUrl', e.target.value)}
-                      placeholder="https://t.me/..."
+                      placeholder="https://t.me/coremega_game"
                       dir="ltr"
                     />
                   </label>
@@ -1042,7 +1044,7 @@ function ActiveStoresTab() {
                     <input
                       value={form.instagramUrl}
                       onChange={(e) => setField('instagramUrl', e.target.value)}
-                      placeholder="https://instagram.com/..."
+                      placeholder="https://instagram.com/coremega"
                       dir="ltr"
                     />
                   </label>
@@ -1161,7 +1163,7 @@ function ActiveStoresTab() {
                     <input
                       value={form.originUrl}
                       onChange={(e) => setField('originUrl', e.target.value)}
-                      placeholder="https://example.com"
+                      placeholder="https://coremega.ir"
                     />
                   </label>
                   <label className="admin-field full">
@@ -1552,6 +1554,7 @@ function PartnershipsTab({ onActivated }) {
                 <input
                   value={form.website}
                   onChange={(e) => setField('website', e.target.value)}
+                  placeholder="https://coremega.ir"
                   dir="ltr"
                 />
               </label>
@@ -1560,7 +1563,7 @@ function PartnershipsTab({ onActivated }) {
                 <input
                   value={form.telegramChannel || ''}
                   onChange={(e) => setField('telegramChannel', e.target.value)}
-                  placeholder="@OVERLORDZONE"
+                  placeholder="@coremega_game"
                   dir="ltr"
                 />
               </label>
@@ -1570,6 +1573,7 @@ function PartnershipsTab({ onActivated }) {
                   rows={2}
                   value={form.postalAddress}
                   onChange={(e) => setField('postalAddress', e.target.value)}
+                  placeholder="تهران، دفتر Coremega"
                 />
               </label>
               <label className="admin-field">

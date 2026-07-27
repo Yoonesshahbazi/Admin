@@ -553,7 +553,7 @@ export default function AdminTelegramGames() {
                   value={form.nameFa}
                   onChange={(e) => setField('nameFa', e.target.value)}
                   required
-                  placeholder="مثلاً گیم پردایس"
+                  placeholder="مثلاً کورمگا"
                 />
               </label>
               <label className="admin-field">
@@ -561,7 +561,7 @@ export default function AdminTelegramGames() {
                 <input
                   value={form.name}
                   onChange={(e) => setField('name', e.target.value)}
-                  placeholder="Game Paradise"
+                  placeholder="Coremega"
                   dir="ltr"
                 />
               </label>
@@ -572,7 +572,7 @@ export default function AdminTelegramGames() {
                   onChange={(e) => setField('username', e.target.value)}
                   required
                   disabled={!!editingId}
-                  placeholder="gameparadise_official"
+                  placeholder="coremega_game"
                   dir="ltr"
                 />
                 <span className="muted small">
