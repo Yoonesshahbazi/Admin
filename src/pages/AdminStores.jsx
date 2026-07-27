@@ -654,10 +654,10 @@ function ActiveStoresTab() {
         payload.telegramChannelEnabled = form.telegramChannelEnabled !== false;
         payload.crawlerEnabled = false;
         payload.crawlerKey = '';
-        // Online-partner tracking fields are not used for Telegram physical shops.
-        payload.referralParam = '';
-        payload.referralCode = '';
-        payload.postbackSecret = '';
+        payload.referralParam = (form.referralParam || 'ref').trim();
+        payload.referralCode = (form.referralCode || 'coremega').trim();
+        // Postback secret stays server-side; never put on public Telegram links.
+        payload.postbackSecret = (form.postbackSecret || '').trim();
       } else {
         payload.referralParam = (form.referralParam || 'ref').trim();
         payload.referralCode = (form.referralCode || '').trim();
@@ -1091,39 +1091,39 @@ function ActiveStoresTab() {
                 placeholder="/stores/….png یا https://…"
                 previewClassName="admin-thumb"
               />
-              {form.storeKind !== 'physical' ? (
-                <>
-                  <label className="admin-field">
-                    <span>پارامتر رفرال</span>
-                    <input
-                      value={form.referralParam}
-                      onChange={(e) => setField('referralParam', e.target.value)}
-                      placeholder="ref"
-                    />
-                  </label>
-                  <label className="admin-field">
-                    <span>کد رفرال</span>
-                    <input
-                      value={form.referralCode}
-                      onChange={(e) => setField('referralCode', e.target.value)}
-                      placeholder="coremega"
-                    />
-                  </label>
-                  <label className="admin-field full">
-                    <span>رمز پست‌بک تبدیل (اختیاری)</span>
-                    <input
-                      value={form.postbackSecret}
-                      onChange={(e) => setField('postbackSecret', e.target.value)}
-                      placeholder="اگر پر باشد، شریک باید همین secret را بفرستد"
-                      dir="ltr"
-                    />
-                  </label>
-                </>
-              ) : (
+              <label className="admin-field">
+                <span>پارامتر رفرال</span>
+                <input
+                  value={form.referralParam}
+                  onChange={(e) => setField('referralParam', e.target.value)}
+                  placeholder="ref"
+                />
+              </label>
+              <label className="admin-field">
+                <span>کد رفرال</span>
+                <input
+                  value={form.referralCode}
+                  onChange={(e) => setField('referralCode', e.target.value)}
+                  placeholder="coremega"
+                />
+              </label>
+              {form.storeKind === 'physical' ? (
                 <p className="muted small admin-field full">
-                  پارامتر/کد رفرال، کلید کراولر وب و رمز پست‌بک مخصوص فروشگاه‌های
-                  آنلاین است و برای فروشگاه حضوری تلگرام لازم نیست.
+                  رفرال روی لینک خروجی کورمگا (سایت یا تلگرام) به‌صورت
+                  <code> ?ref=… </code>
+                  اضافه می‌شود. ترک کلیک در خود کورمگا ثبت می‌شود؛ تلگرام معمولاً
+                  این پارامتر را برای کانال‌ها نادیده می‌گیرد.
                 </p>
+              ) : (
+                <label className="admin-field full">
+                  <span>رمز پست‌بک تبدیل (اختیاری)</span>
+                  <input
+                    value={form.postbackSecret}
+                    onChange={(e) => setField('postbackSecret', e.target.value)}
+                    placeholder="اگر پر باشد، شریک باید همین secret را بفرستد"
+                    dir="ltr"
+                  />
+                </label>
               )}
               <label className="admin-check">
                 <input

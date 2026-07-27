@@ -19,6 +19,8 @@ const EMPTY = {
   address: '',
   logo: '',
   enabled: true,
+  referralParam: 'ref',
+  referralCode: 'coremega',
   storeId: '',
   channelId: null,
 };
@@ -178,6 +180,9 @@ export default function AdminTelegramGames() {
         address: store?.address || '',
         logo: store?.logo || '',
         enabled: ch.enabled !== false,
+        referralParam: store?.referralParam || store?.referral_param || 'ref',
+        referralCode:
+          store?.referralCode || store?.referral_code || 'coremega',
         storeId: ch.storeId || '',
         channelId: ch.id,
       });
@@ -223,6 +228,8 @@ export default function AdminTelegramGames() {
         logo: (form.logo || '').trim(),
         isActive: true,
         crawlerEnabled: false,
+        referralParam: (form.referralParam || 'ref').trim(),
+        referralCode: (form.referralCode || 'coremega').trim(),
         telegramChannelUsername: username,
         telegramChannelEnabled: form.enabled !== false,
       };
@@ -608,6 +615,26 @@ export default function AdminTelegramGames() {
                 />
                 فعال برای کراول تلگرام
               </label>
+              <label className="admin-field">
+                <span>پارامتر رفرال</span>
+                <input
+                  value={form.referralParam || 'ref'}
+                  onChange={(e) => setField('referralParam', e.target.value)}
+                  placeholder="ref"
+                />
+              </label>
+              <label className="admin-field">
+                <span>کد رفرال</span>
+                <input
+                  value={form.referralCode || 'coremega'}
+                  onChange={(e) => setField('referralCode', e.target.value)}
+                  placeholder="coremega"
+                />
+              </label>
+              <p className="muted small admin-field full">
+                هنگام خروج کاربر از کورمگا، این کد به لینک تلگرام/سایت اضافه
+                می‌شود و کلیک در پنل «کلیک‌ها» ثبت می‌گردد.
+              </p>
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="btn-ghost" onClick={closeForm}>
