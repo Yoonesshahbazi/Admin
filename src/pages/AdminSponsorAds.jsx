@@ -266,11 +266,11 @@ function LiveAdsTab({
                 />
               </label>
               <label className="admin-field full">
-                <span>لینک خروجی (اختیاری — خالی = سایت فروشگاه)</span>
+                <span>لینک خروجی (سایت یا تلگرام — خالی = سایت فروشگاه)</span>
                 <input
                   value={form.linkUrl}
                   onChange={(e) => setField('linkUrl', e.target.value)}
-                  placeholder="https://"
+                  placeholder="https://coremega.ir یا https://t.me/coremega_game"
                   dir="ltr"
                 />
               </label>
