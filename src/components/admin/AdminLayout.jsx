@@ -35,8 +35,8 @@ export default function AdminLayout() {
   const { user, logout } = useAdminAuth();
   const navigate = useNavigate();
 
-  const onLogout = () => {
-    logout();
+  const onLogout = async () => {
+    await logout();
     navigate('/login');
   };
 

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
-import { AdminAuthProvider } from './context/AdminAuthContext';
+import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
 import AdminLayout, { AdminGuard } from './components/admin/AdminLayout';
+import Snackbar from './components/Snackbar';
 import AdminLogin from './pages/AdminLogin';
 import AdminHome from './pages/AdminHome';
 import AdminGames from './pages/AdminGames';
@@ -21,10 +22,25 @@ import { installPersianNumberDisplay } from './utils/digits';
 
 installPersianNumberDisplay();
 
+function ToastHost() {
+  const { notify, clearNotify } = useAdminAuth();
+  if (!notify?.message) return null;
+  return (
+    <div className="cm-snackbar-host">
+      <Snackbar
+        message={notify.message}
+        type={notify.type || 'success'}
+        onClose={clearNotify}
+      />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <AdminAuthProvider>
       <BrowserRouter>
+        <ToastHost />
         <Routes>
           <Route path="/login" element={<AdminLogin />} />
           <Route

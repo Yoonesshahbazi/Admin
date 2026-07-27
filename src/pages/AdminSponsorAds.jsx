@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
+import { useAdminAuth } from '../context/AdminAuthContext';
 import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
 import Pagination from '../components/Pagination';
 import { mediaUrl } from '../utils/media';
@@ -437,6 +438,7 @@ function RequestsTab({
 }
 
 export default function AdminSponsorAds() {
+  const { flash } = useAdminAuth();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'requests' ? 'requests' : 'live';
 
@@ -545,6 +547,7 @@ export default function AdminSponsorAds() {
         await adminApi.createSponsorAd({ ...payload, id: form.id.trim() });
       }
       setSuccess(editingId ? 'تبلیغ اسپانسر ذخیره شد.' : 'تبلیغ اسپانسر اضافه شد.');
+      flash(editingId ? 'تبلیغ اسپانسر ذخیره شد.' : 'تبلیغ اسپانسر اضافه شد.', 'success');
       closeForm();
       await load();
     } catch (err) {
@@ -578,6 +581,7 @@ export default function AdminSponsorAds() {
     try {
       await adminApi.approvePartnerAdRequest(id);
       setSuccess('درخواست تایید و منتشر شد.');
+      flash('درخواست تبلیغ تایید و روی سایت منتشر شد.', 'success');
       await loadRequests();
     } catch (err) {
       setError(err.message);
@@ -590,6 +594,7 @@ export default function AdminSponsorAds() {
     try {
       await adminApi.rejectPartnerAdRequest(id, { adminNote: note });
       setSuccess('درخواست رد شد.');
+      flash('درخواست تبلیغ رد شد.', 'info');
       await loadRequests();
     } catch (err) {
       setError(err.message);
@@ -601,6 +606,7 @@ export default function AdminSponsorAds() {
     try {
       await adminApi.removePartnerAdRequest(id);
       setSuccess('بنر از سایت حذف شد.');
+      flash('بنر از سایت حذف شد.', 'success');
       await loadRequests();
     } catch (err) {
       setError(err.message);

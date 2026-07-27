@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
+import { useAdminAuth } from '../context/AdminAuthContext';
 import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
 import Pagination from '../components/Pagination';
 import ImageUploadField from '../components/ImageUploadField';
@@ -571,6 +572,7 @@ function PartnerImportsTab() {
 }
 
 function ActiveStoresTab() {
+  const { flash } = useAdminAuth();
   const [items, setItems] = useState([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -671,6 +673,7 @@ function ActiveStoresTab() {
         await adminApi.createStore({ ...payload, id: form.id.trim() });
       }
       setSuccess(editingId ? 'فروشگاه ذخیره شد.' : 'فروشگاه با موفقیت اضافه شد.');
+      flash(editingId ? 'فروشگاه ذخیره شد.' : 'فروشگاه با موفقیت اضافه شد.', 'success');
       closeForm();
       await load();
     } catch (err) {
@@ -755,6 +758,7 @@ function ActiveStoresTab() {
     try {
       await adminApi.deleteTelegramChannel(channelId);
       setSuccess('کانال تلگرام حذف شد.');
+      flash('کانال تلگرام حذف شد.', 'success');
       await load();
     } catch (err) {
       setError(err.message);
