@@ -4,8 +4,8 @@ import Select from './Select';
 /** Normalize Persian/Arabic digits to ASCII. */
 export function toAsciiDigits(value = '') {
   return String(value)
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1728))
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+    .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1728))
+    .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1584));
 }
 
 export function validatePhone(value) {
