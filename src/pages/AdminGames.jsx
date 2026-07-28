@@ -83,6 +83,10 @@ function toPayload(form, isCreate) {
   return payload;
 }
 
+function hasPersianScript(text) {
+  return /[\u0600-\u06FF]/.test(text || '');
+}
+
 function SpecialBadges({ game }) {
   const badges = [];
   if (game.featured) badges.push({ key: 'featured', label: 'بنر' });
@@ -289,6 +293,11 @@ export default function AdminGames() {
     try {
       const isCreate = !editingId;
       const payload = toPayload(form, isCreate);
+      if (!payload.titleFa || !hasPersianScript(payload.titleFa)) {
+        throw new Error(
+          'عنوان فارسی الزامی است و باید حداقل یک حرف فارسی داشته باشد.',
+        );
+      }
       if (editingId) {
         await adminApi.updateGame(editingId, payload);
         setSuccess('بازی به‌روزرسانی شد.');
@@ -514,7 +523,11 @@ export default function AdminGames() {
                   value={form.titleFa}
                   onChange={(e) => setField('titleFa', e.target.value)}
                   required
+                  placeholder="مثلاً اسپایدرمن ۲"
                 />
+                <small className="muted">
+                  اجباری — باید شامل حروف فارسی باشد (نه فقط کپی انگلیسی).
+                </small>
               </label>
               <div className="admin-field">
                 <span>کنسول</span>
