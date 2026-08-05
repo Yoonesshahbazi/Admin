@@ -43,6 +43,7 @@ describe('AdminBlogWriter', () => {
 
     await screen.findByDisplayValue('عنوان تست');
     expect(adminApi.draftBlogWriter).toHaveBeenCalled();
+    expect(document.querySelector('.admin-writer-layout.is-drafting')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'انتشار' }));
     await waitFor(() => {

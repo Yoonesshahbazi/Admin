@@ -11,7 +11,7 @@ const NAV_ITEMS = [
   { to: '/telegram-games', label: 'فروشگاه حضوری تلگرام', icon: 'shop' },
   { to: '/sponsor-ads', label: 'تبلیغ اسپانسر', icon: 'star' },
   { to: '/trusted-sites', label: 'سایت‌های معتبر', icon: 'blog' },
-  { to: '/blog-writer', label: 'دستیار نویسنده', icon: 'blog' },
+  { to: '/blog-writer', label: 'نویسنده بلاگ', icon: 'blog' },
   { to: '/clicks', label: 'کلیک‌ها', icon: 'cursor' },
   { to: '/about', label: 'درباره ما / شفافیت', icon: 'about' },
   { to: '/reviews', label: 'نظرات و رأی‌ها', icon: 'reviews' },

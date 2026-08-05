@@ -45,6 +45,7 @@ export default function AdminBlogWriter() {
         .join('\n\n'),
     );
     if (post.relatedGameId) setGameId(post.relatedGameId);
+    flash('زمینه از مطلب انتخاب‌شده پر شد.', 'info');
   };
 
   const onDraft = async () => {
@@ -112,153 +113,217 @@ export default function AdminBlogWriter() {
       <div className="admin-page-head">
         <div>
           <h2>دستیار نویسنده بلاگ</h2>
+          <p className="muted">
+            مطلب اصلی کورمگا با لیارا — نه ترجمهٔ خبر. زاویه: ظرفیت، قیمت، اکانت قانونی.
+          </p>
           <MoreInfo>
-            با API لیارا یک مطلب اصلی به نام کورمگا می‌نویسد (نه ترجمهٔ خبر). زاویه:
-            ظرفیت / قیمت / خرید اکانت قانونی. بعد از پیش‌نویس می‌توانی ویرایش و منتشر کنی.
+            زمینهٔ خبر فقط الهام است. بعد از پیش‌نویس، متن را ویرایش کن و منتشر کن؛
+            پست با <code>is_indexable</code> زیر مسیر original ذخیره می‌شود.
           </MoreInfo>
         </div>
       </div>
 
       {error ? <div className="admin-alert">{error}</div> : null}
 
-      <section className="admin-card" style={{ marginBottom: '1rem' }}>
-        <h3>۱) ورودی</h3>
-        <label className="admin-field">
-          <span>موضوع / زاویه مطلب</span>
-          <input
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder="مثلاً: قبل خرید اکانت FC 27 این ۳ چیز را چک کن"
-            disabled={busy}
-          />
-        </label>
-        <label className="admin-field">
-          <span>شناسه بازی کاتالوگ (اختیاری)</span>
-          <input
-            value={gameId}
-            onChange={(e) => setGameId(e.target.value)}
-            placeholder="ps-ea-fc-27"
-            disabled={busy}
-          />
-        </label>
-        <label className="admin-field">
-          <span>زمینهٔ خبر روز (فقط الهام — کپی نمی‌شود)</span>
-          <textarea
-            rows={6}
-            value={newsContext}
-            onChange={(e) => setNewsContext(e.target.value)}
-            placeholder="خلاصه یا لینک خبر Eurogamer / IGN …"
-            disabled={busy}
-          />
-        </label>
-        <div className="admin-actions-inner">
-          <button
-            type="button"
-            className="btn-accent"
-            onClick={onDraft}
-            disabled={busy || (!topic.trim() && !newsContext.trim())}
-          >
-            {busy ? 'در حال نوشتن…' : 'ساخت پیش‌نویس با لیارا'}
-          </button>
-        </div>
-      </section>
+      <div
+        className={`admin-writer-layout${draft ? ' is-drafting' : ''}`}
+      >
+        <div className="admin-writer-main">
+          <section className="admin-panel">
+            <div className="admin-panel-head">
+              <h3>
+                <span className="admin-panel-step">۱</span>
+                ورودی
+              </h3>
+            </div>
 
-      {inspiration.length > 0 ? (
-        <section className="admin-card" style={{ marginBottom: '1rem' }}>
-          <h3>الهام از مطالب اخیر</h3>
-          <ul className="admin-simple-list">
-            {inspiration.slice(0, 8).map((post) => (
-              <li key={post.slug}>
+            <div className="admin-form-grid">
+              <label className="admin-field full">
+                <span>موضوع / زاویه مطلب</span>
+                <input
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  placeholder="مثلاً: قبل خرید اکانت FC 27 این ۳ چیز را چک کن"
+                  disabled={busy}
+                />
+              </label>
+              <label className="admin-field">
+                <span>شناسه بازی کاتالوگ</span>
+                <input
+                  value={gameId}
+                  onChange={(e) => setGameId(e.target.value)}
+                  placeholder="ps-ea-fc-27"
+                  disabled={busy}
+                />
+              </label>
+              <label className="admin-field">
+                <span>وضعیت</span>
+                <input
+                  value={busy ? 'در حال نوشتن با لیارا…' : 'آماده'}
+                  readOnly
+                  disabled
+                />
+              </label>
+              <label className="admin-field full admin-writer-mono">
+                <span>زمینهٔ خبر روز (فقط الهام)</span>
+                <textarea
+                  rows={5}
+                  value={newsContext}
+                  onChange={(e) => setNewsContext(e.target.value)}
+                  placeholder="خلاصه یا لینک خبر Eurogamer / IGN …"
+                  disabled={busy}
+                />
+              </label>
+            </div>
+
+            <div className="admin-writer-actions">
+              <button
+                type="button"
+                className="btn-accent"
+                onClick={onDraft}
+                disabled={busy || (!topic.trim() && !newsContext.trim())}
+              >
+                {busy && !draft ? 'در حال نوشتن…' : 'ساخت پیش‌نویس با لیارا'}
+              </button>
+            </div>
+          </section>
+
+          {draft ? (
+            <section className="admin-panel">
+              <div className="admin-panel-head">
+                <h3>
+                  <span className="admin-panel-step">۲</span>
+                  ویرایش و انتشار
+                </h3>
+                {draft.gameTitle ? (
+                  <p className="admin-writer-chip">{draft.gameTitle}</p>
+                ) : null}
+              </div>
+
+              <div className="admin-form-grid">
+                <label className="admin-field full">
+                  <span>عنوان</span>
+                  <input
+                    value={draft.titleFa}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, titleFa: e.target.value }))
+                    }
+                    disabled={busy}
+                  />
+                </label>
+                <label className="admin-field">
+                  <span>اسلاگ (خالی = خودکار)</span>
+                  <input
+                    value={draft.slug}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, slug: e.target.value }))
+                    }
+                    placeholder="gheymat-account-..."
+                    disabled={busy}
+                    dir="ltr"
+                  />
+                </label>
+                <label className="admin-field">
+                  <span>شناسه بازی</span>
+                  <input
+                    value={draft.gameId}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, gameId: e.target.value }))
+                    }
+                    disabled={busy}
+                    dir="ltr"
+                  />
+                </label>
+                <label className="admin-field full">
+                  <span>خلاصه</span>
+                  <textarea
+                    rows={2}
+                    value={draft.excerptFa}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, excerptFa: e.target.value }))
+                    }
+                    disabled={busy}
+                  />
+                </label>
+                <label className="admin-field full admin-writer-mono">
+                  <span>متن HTML</span>
+                  <textarea
+                    rows={12}
+                    value={draft.bodyFa}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, bodyFa: e.target.value }))
+                    }
+                    disabled={busy}
+                  />
+                </label>
+              </div>
+
+              <div className="admin-writer-actions">
+                <button
+                  type="button"
+                  className="btn-accent"
+                  disabled={busy}
+                  onClick={() => onPublish({ published: true })}
+                >
+                  انتشار
+                </button>
                 <button
                   type="button"
                   className="btn-ghost"
                   disabled={busy}
-                  onClick={() => usePostAsContext(post)}
+                  onClick={() => onPublish({ published: false })}
                 >
-                  استفاده
+                  ذخیرهٔ پیش‌نویس
                 </button>
-                <span>{post.titleFa || post.title || post.slug}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {draft ? (
-        <section className="admin-card">
-          <h3>۲) ویرایش و انتشار</h3>
-          {draft.gameTitle ? (
-            <p className="muted">بازی تشخیص‌داده‌شده: {draft.gameTitle}</p>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  disabled={busy}
+                  onClick={() => setDraft(null)}
+                >
+                  دور انداختن
+                </button>
+              </div>
+            </section>
           ) : null}
-          <label className="admin-field">
-            <span>عنوان</span>
-            <input
-              value={draft.titleFa}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, titleFa: e.target.value }))
-              }
-              disabled={busy}
-            />
-          </label>
-          <label className="admin-field">
-            <span>اسلاگ (خالی = خودکار)</span>
-            <input
-              value={draft.slug}
-              onChange={(e) => setDraft((d) => ({ ...d, slug: e.target.value }))}
-              placeholder="gheymat-account-..."
-              disabled={busy}
-            />
-          </label>
-          <label className="admin-field">
-            <span>خلاصه</span>
-            <textarea
-              rows={2}
-              value={draft.excerptFa}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, excerptFa: e.target.value }))
-              }
-              disabled={busy}
-            />
-          </label>
-          <label className="admin-field">
-            <span>متن HTML</span>
-            <textarea
-              rows={14}
-              value={draft.bodyFa}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, bodyFa: e.target.value }))
-              }
-              disabled={busy}
-            />
-          </label>
-          <div className="admin-actions-inner">
-            <button
-              type="button"
-              className="btn-accent"
-              disabled={busy}
-              onClick={() => onPublish({ published: true })}
-            >
-              انتشار
-            </button>
-            <button
-              type="button"
-              className="btn-ghost"
-              disabled={busy}
-              onClick={() => onPublish({ published: false })}
-            >
-              ذخیرهٔ پیش‌نویس (بدون انتشار)
-            </button>
-            <button
-              type="button"
-              className="btn-ghost"
-              disabled={busy}
-              onClick={() => setDraft(null)}
-            >
-              دور انداختن
-            </button>
-          </div>
-        </section>
-      ) : null}
+        </div>
+
+        <aside className="admin-writer-side">
+          <section className="admin-panel">
+            <div className="admin-panel-head">
+              <h3>الهام از مطالب اخیر</h3>
+            </div>
+            {inspiration.length === 0 ? (
+              <p className="muted small">مطلبی برای الهام نیست.</p>
+            ) : (
+              <ul className="admin-inspire-list">
+                {inspiration.slice(0, 8).map((post) => (
+                  <li key={post.slug}>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      disabled={busy}
+                      onClick={() => usePostAsContext(post)}
+                    >
+                      استفاده
+                    </button>
+                    <div>
+                      <div className="admin-inspire-title">
+                        {post.titleFa || post.title || post.slug}
+                      </div>
+                      {post.relatedGameId ? (
+                        <div className="admin-inspire-meta" dir="ltr">
+                          {post.relatedGameId}
+                        </div>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }
