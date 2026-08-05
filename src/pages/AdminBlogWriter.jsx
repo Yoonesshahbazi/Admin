@@ -90,10 +90,11 @@ export default function AdminBlogWriter() {
         isPublished: published,
       });
       const path = res.post?.path || `/blog/${res.post?.slug}`;
+      const live = path.startsWith('http') ? path : `https://coremega.ir${path}`;
       flash(
         published
-          ? `منتشر شد: ${path}`
-          : `به‌عنوان پیش‌نویس ذخیره شد: ${path}`,
+          ? `منتشر شد — ${live}`
+          : `به‌عنوان پیش‌نویس ذخیره شد — ${live}`,
         'success',
       );
       setDraft(null);

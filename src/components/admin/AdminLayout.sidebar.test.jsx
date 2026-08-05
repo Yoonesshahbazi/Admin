@@ -29,7 +29,8 @@ describe('AdminLayout sidebar', () => {
     expect(sidebar).toBeTruthy();
     expect(nav).toBeTruthy();
     expect(foot).toBeTruthy();
-    expect(screen.getByText('نویسنده بلاگ')).toBeTruthy();
+    expect(screen.getByText('کراول بلاگ')).toBeTruthy();
+    expect(screen.getByText('نویسنده دستی')).toBeTruthy();
     expect(screen.getByRole('button', { name: /خروج/ })).toBeTruthy();
   });
 });

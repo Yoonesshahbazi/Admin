@@ -146,9 +146,11 @@ export default function AdminTrustedSites() {
     <div className="admin-page">
       <div className="admin-page-head">
         <div>
-          <h2>سایت‌های معتبر</h2>
+          <h2>کراول بلاگ (گزینه اول)</h2>
           <MoreInfo>
-            منابع خبری گیمینگ؛ هر ۵ ساعت کراول می‌شوند و ترجمه فارسی به بلاگ سایت می‌رود.
+            مسیر اصلی بلاگ سایت. فقط خبرهایی که با بازی کاتالوگ (نام / فرانچایز / نسخه)
+            جور باشند وارد می‌شوند؛ بقیه رد می‌شوند. هر ۵ ساعت کراول خودکار، یا دکمهٔ
+            «کراول الان».
           </MoreInfo>
         </div>
         <div className="admin-actions-inner">
