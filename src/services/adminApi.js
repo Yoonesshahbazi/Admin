@@ -227,6 +227,12 @@ export const adminApi = {
   reformatBlog(payload) {
     return post('/manage/sync/blog/reformat/', payload || {});
   },
+  draftBlogWriter(payload) {
+    return post('/manage/blog-writer/draft/', payload || {});
+  },
+  publishBlogWriter(payload) {
+    return post('/manage/blog-writer/publish/', payload || {});
+  },
 
   // End-users (registered customers)
   listUsers(params) {

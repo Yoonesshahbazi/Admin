@@ -731,6 +731,22 @@
   color: var(--success-on);
 }
 
+.admin-simple-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.admin-simple-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
 .admin-form {
   display: flex;
   flex-direction: column;
