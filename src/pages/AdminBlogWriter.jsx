@@ -3,6 +3,7 @@ import { adminApi } from '../services/adminApi';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { unwrapList } from '../utils/pagination';
 import MoreInfo from '../components/MoreInfo';
+import ImageUploadField from '../components/ImageUploadField';
 
 const EMPTY_DRAFT = {
   titleFa: '',
@@ -11,6 +12,7 @@ const EMPTY_DRAFT = {
   gameId: '',
   gameTitle: '',
   slug: '',
+  coverImage: '',
 };
 
 export default function AdminBlogWriter() {
@@ -78,6 +80,10 @@ export default function AdminBlogWriter() {
       flash('عنوان و متن پیش‌نویس لازم است.', 'error');
       return;
     }
+    if (published && !draft.coverImage?.trim()) {
+      flash('برای انتشار، تصویر کاور بلاگ لازم است.', 'error');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -87,6 +93,7 @@ export default function AdminBlogWriter() {
         excerptFa: draft.excerptFa.trim(),
         gameId: draft.gameId.trim(),
         slug: draft.slug.trim(),
+        coverImage: draft.coverImage.trim(),
         isPublished: published,
       });
       const path = res.post?.path || `/blog/${res.post?.slug}`;
@@ -247,6 +254,17 @@ export default function AdminBlogWriter() {
                     disabled={busy}
                   />
                 </label>
+                <ImageUploadField
+                  label="تصویر کاور بلاگ"
+                  value={draft.coverImage}
+                  onChange={(v) =>
+                    setDraft((d) => ({ ...d, coverImage: v }))
+                  }
+                  folder="blog"
+                  placeholder="/media/blog/… یا https://…"
+                  previewClassName="admin-thumb-wide"
+                  wide
+                />
                 <label className="admin-field full admin-writer-mono">
                   <span>متن HTML</span>
                   <textarea
