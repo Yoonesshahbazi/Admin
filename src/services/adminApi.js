@@ -26,6 +26,13 @@ export const adminApi = {
     return get('/manage/clicks/summary/', params);
   },
 
+  analyticsSummary(params) {
+    return get('/manage/analytics/summary/', params);
+  },
+  analyticsExcludeIp() {
+    return post('/manage/analytics/exclude-ip/', {});
+  },
+
   /** Upload image from laptop → returns { url, path, folder, name } */
   uploadMedia(file, folder = 'covers') {
     const fd = new FormData();
@@ -240,6 +247,9 @@ export const adminApi = {
   },
   refreshUserToken(id) {
     return post(`/manage/users/${id}/refresh-token/`, {});
+  },
+  setUserPassword(id, password) {
+    return post(`/manage/users/${id}/set-password/`, { password });
   },
 
   // Games updated by crawler

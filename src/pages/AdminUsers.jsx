@@ -54,6 +54,26 @@ export default function AdminUsers() {
     load();
   }, [load]);
 
+  const setPassword = async (user) => {
+    const password = window.prompt(`رمز جدید برای «${user.username}» را وارد کن:`);
+    if (!password) return;
+    if (password.length < 6) {
+      setError('رمز باید حداقل ۶ کاراکتر باشد.');
+      return;
+    }
+    setBusyId(user.id);
+    setMsg('');
+    setError('');
+    try {
+      const data = await adminApi.setUserPassword(user.id, password);
+      setMsg(data.message || 'رمز کاربر به‌روز شد.');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const refreshToken = async (user) => {
     if (!window.confirm(`توکن کاربر «${user.username}» عوض شود؟ نشست فعلی او باطل می‌شود.`)) {
       return;
@@ -252,14 +272,24 @@ export default function AdminUsers() {
                       <div className="muted small">ورود: {formatDate(u.lastLogin)}</div>
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="btn-accent"
-                        disabled={busyId === u.id}
-                        onClick={() => refreshToken(u)}
-                      >
-                        {busyId === u.id ? '...' : 'به‌روز توکن'}
-                      </button>
+                      <div className="admin-row-actions">
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          disabled={busyId === u.id}
+                          onClick={() => setPassword(u)}
+                        >
+                          {busyId === u.id ? '...' : 'تنظیم رمز'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-accent"
+                          disabled={busyId === u.id}
+                          onClick={() => refreshToken(u)}
+                        >
+                          {busyId === u.id ? '...' : 'به‌روز توکن'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
