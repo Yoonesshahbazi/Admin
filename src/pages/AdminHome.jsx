@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
 import MoreInfo from '../components/MoreInfo';
+import CrawlReplaceDialog from '../components/CrawlReplaceDialog';
+import { activeJobsFrom, describeNextCrawl } from '../utils/syncJobs';
 
 const CARDS = [
   { key: 'games', label: 'بازی‌ها', to: '/games' },
@@ -29,6 +31,8 @@ export default function AdminHome() {
   const [error, setError] = useState('');
   const [syncMsg, setSyncMsg] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [replaceDialog, setReplaceDialog] = useState(null);
+  const [replaceBusy, setReplaceBusy] = useState(false);
 
   const loadStats = () =>
     adminApi
@@ -40,53 +44,76 @@ export default function AdminHome() {
     loadStats();
   }, []);
 
-  const onSync = async () => {
+  const runSync = async (force) => {
     setSyncing(true);
     setError('');
     setSyncMsg('در حال کراول فروشگاه‌ها... این کار ممکن است چند دقیقه طول بکشد.');
-    try {
-      const result = await adminApi.syncOffers({});
-      if (result.status === 'started') {
-        const jobId = result.jobId || result.job_id || result.job?.id;
-        setSyncMsg(result.detail || 'همگام‌سازی در پس‌زمینه شروع شد.');
-        for (let i = 0; i < 40; i += 1) {
-          await new Promise((r) => setTimeout(r, 5000));
-          const st = await adminApi.syncOffersStatus(jobId ? { job: jobId } : undefined);
-          const pct = st.progressPct ?? st.progress_pct;
-          const eta = st.etaSeconds ?? st.eta_seconds;
-          const cur = st.currentGame || st.current_game || '';
-          if (st.status === 'completed') {
-            const s = st.summary || {};
-            setSyncMsg(
-              `همگام‌سازی انجام شد: ${s.offerCount ?? s.offer_count ?? 0} قیمت موجود ` +
-                `(upsert=${s.upserted ?? 0}, حذف=${s.deleted ?? 0})`
-            );
-            await loadStats();
-            break;
-          }
-          if (st.status === 'failed') {
-            setError(st.error || 'همگام‌سازی ناموفق بود');
-            setSyncMsg('');
-            break;
-          }
-          let etaBit = '';
-          if (eta != null && Number(eta) > 0) {
-            const m = Math.round(Number(eta) / 60);
-            etaBit = m < 60 ? ` · حدود ${m} دقیقه` : ` · حدود ${Math.round(m / 60)} ساعت`;
-          }
+    const result = await adminApi.syncOffers(force ? { force: true } : {});
+    if (result.status === 'started') {
+      const jobId = result.jobId || result.job_id || result.job?.id;
+      setSyncMsg(result.detail || 'همگام‌سازی در پس‌زمینه شروع شد.');
+      for (let i = 0; i < 40; i += 1) {
+        await new Promise((r) => setTimeout(r, 5000));
+        const st = await adminApi.syncOffersStatus(jobId ? { job: jobId } : undefined);
+        const pct = st.progressPct ?? st.progress_pct;
+        const eta = st.etaSeconds ?? st.eta_seconds;
+        const cur = st.currentGame || st.current_game || '';
+        if (st.status === 'completed') {
+          const s = st.summary || {};
           setSyncMsg(
-            pct != null
-              ? `همگام‌سازی… ${pct}%${etaBit}${cur ? ` — ${cur}` : ''}`
-              : 'همگام‌سازی در حال اجراست…'
+            `همگام‌سازی انجام شد: ${s.offerCount ?? s.offer_count ?? 0} قیمت موجود ` +
+              `(upsert=${s.upserted ?? 0}, حذف=${s.deleted ?? 0})`
           );
+          await loadStats();
+          break;
         }
-      } else {
+        if (st.status === 'failed') {
+          setError(st.error || 'همگام‌سازی ناموفق بود');
+          setSyncMsg('');
+          break;
+        }
+        let etaBit = '';
+        if (eta != null && Number(eta) > 0) {
+          const m = Math.round(Number(eta) / 60);
+          etaBit = m < 60 ? ` · حدود ${m} دقیقه` : ` · حدود ${Math.round(m / 60)} ساعت`;
+        }
         setSyncMsg(
-          `همگام‌سازی انجام شد: ${result.offerCount ?? result.offer_count ?? 0} قیمت موجود ` +
-            `(upsert=${result.upserted ?? 0}, حذف=${result.deleted ?? 0})`
+          pct != null
+            ? `همگام‌سازی… ${pct}%${etaBit}${cur ? ` — ${cur}` : ''}`
+            : 'همگام‌سازی در حال اجراست…'
         );
-        await loadStats();
       }
+    } else {
+      setSyncMsg(
+        `همگام‌سازی انجام شد: ${result.offerCount ?? result.offer_count ?? 0} قیمت موجود ` +
+          `(upsert=${result.upserted ?? 0}, حذف=${result.deleted ?? 0})`
+      );
+      await loadStats();
+    }
+  };
+
+  const onSync = async () => {
+    try {
+      const status = await adminApi.syncOffersStatus();
+      const active = activeJobsFrom(status);
+      if (active.length) {
+        setReplaceDialog({ active });
+        return;
+      }
+      await runSync(false);
+    } catch (e) {
+      setError(e.message || 'همگام‌سازی ناموفق بود');
+      setSyncMsg('');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const onConfirmReplace = async () => {
+    setReplaceDialog(null);
+    setReplaceBusy(false);
+    try {
+      await runSync(true);
     } catch (e) {
       setError(e.message || 'همگام‌سازی ناموفق بود');
       setSyncMsg('');
@@ -174,6 +201,17 @@ export default function AdminHome() {
           </Link>
         </div>
       </div>
+      {replaceDialog ? (
+        <CrawlReplaceDialog
+          activeJobs={replaceDialog.active}
+          nextLabel={describeNextCrawl({ type: 'global' })}
+          busy={replaceBusy}
+          onConfirm={onConfirmReplace}
+          onClose={() => {
+            if (!replaceBusy) setReplaceDialog(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

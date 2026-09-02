@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminApi } from '../services/adminApi';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
@@ -10,6 +10,16 @@ import EmptyState from '../components/EmptyState';
 import MoreInfo from '../components/MoreInfo';
 import ModalCloseButton from '../components/ModalCloseButton';
 import ModalSheet from '../components/ModalSheet';
+import CrawlProgressBar from '../components/CrawlProgressBar';
+import CrawlReplaceDialog from '../components/CrawlReplaceDialog';
+import {
+  activeJobsFrom,
+  describeCrawlJob,
+  describeNextCrawl,
+  globalActiveJob,
+  jobForStore,
+  jobStoreId,
+} from '../utils/syncJobs';
 
 const EMPTY = {
   id: '',
@@ -582,8 +592,14 @@ function ActiveStoresTab() {
   const [form, setForm] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [activeJobs, setActiveJobs] = useState([]);
+  const [replaceDialog, setReplaceDialog] = useState(null);
+  const [replaceBusy, setReplaceBusy] = useState(false);
+  const [stoppingId, setStoppingId] = useState(null);
   const [success, setSuccess] = useState('');
   const [partnerStore, setPartnerStore] = useState(null);
+  const pollRef = useRef(null);
+  const wasRunningRef = useRef(false);
 
   useEffect(() => {
     setPage(1);
@@ -612,6 +628,53 @@ function ActiveStoresTab() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const stopPoll = () => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  };
+
+  const refreshJobs = useCallback(async () => {
+    try {
+      const status = await adminApi.syncOffersStatus();
+      const active = activeJobsFrom(status);
+      setActiveJobs(active);
+      if (!active.length) stopPoll();
+      return active;
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const ensurePoll = useCallback(() => {
+    if (pollRef.current) return;
+    pollRef.current = setInterval(() => {
+      refreshJobs();
+    }, 4000);
+  }, [refreshJobs]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const active = await refreshJobs();
+      if (!cancelled && active.length) ensurePoll();
+    })();
+    return () => {
+      cancelled = true;
+      stopPoll();
+    };
+  }, [refreshJobs, ensurePoll]);
+
+  useEffect(() => {
+    const running = activeJobs.length > 0;
+    if (wasRunningRef.current && !running) {
+      flash('کراول تمام شد.', 'success');
+      load();
+    }
+    wasRunningRef.current = running;
+  }, [activeJobs, flash, load]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -693,25 +756,71 @@ function ActiveStoresTab() {
     }
   };
 
-  const onCrawlStore = async (store) => {
-    if (store.storeKind === 'physical') {
-      setError('فروشگاه حضوری در صف کراول نیست.');
-      return;
-    }
-    setBusy(true);
+  const runStoreCrawl = async (store, force) => {
+    const sid = store.id;
     setError('');
     setSuccess('');
+    const payload = {
+      storeId: sid,
+      skipFreshHours: 0,
+    };
+    if (force) payload.force = true;
+    const result = await adminApi.syncOffers(payload);
+    const msg =
+      result.detail ||
+      result.message ||
+      `کراول تکی فروشگاه «${store.nameFa || store.name}» شروع شد.`;
+    setSuccess(msg);
+    flash(msg, 'pending');
+    await refreshJobs();
+    ensurePoll();
+  };
+
+  const onStopCrawl = async (job) => {
+    const jobId = job?.id || job?.jobId || job?.job_id;
+    if (!jobId) return;
+    setStoppingId(jobId);
     try {
-      const result = await adminApi.syncOffers({ storeId: store.id });
-      setSuccess(
-        result.detail ||
-          result.message ||
-          `کراول فروشگاه «${store.nameFa || store.name}» شروع شد.`
-      );
+      const result = await adminApi.syncOffers({ cancel: true, jobId });
+      const msg = result.detail || 'کراول متوقف شد.';
+      setSuccess(msg);
+      flash(msg, 'success');
+      wasRunningRef.current = false;
+      await refreshJobs();
     } catch (err) {
-      setError(err.message);
+      const msg = err.message || 'توقف کراول ناموفق بود.';
+      setError(msg);
+      flash(msg, 'error');
     } finally {
-      setBusy(false);
+      setStoppingId(null);
+    }
+  };
+
+  const onCrawlStore = async (store) => {
+    if (store.storeKind === 'physical') {
+      const msg = 'فروشگاه حضوری در صف کراول وب نیست.';
+      setError(msg);
+      flash(msg, 'error');
+      return;
+    }
+    try {
+      const active = await refreshJobs();
+      if (active.length) {
+        setReplaceDialog({
+          next: {
+            type: 'store',
+            storeId: store.id,
+            storeName: store.nameFa || store.name,
+          },
+          store,
+        });
+        return;
+      }
+      await runStoreCrawl(store, false);
+    } catch (err) {
+      const msg = err.message || 'کراول این فروشگاه ناموفق بود.';
+      setError(msg);
+      flash(msg, 'error');
     }
   };
 
@@ -778,6 +887,29 @@ function ActiveStoresTab() {
 
   const setField = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
+  const storeNames = Object.fromEntries(
+    items.map((s) => [s.id, s.nameFa || s.name || s.id]),
+  );
+  const globalJob = globalActiveJob(activeJobs);
+  const pageJob =
+    globalJob && !items.some((s) => s.id === jobStoreId(globalJob))
+      ? globalJob
+      : null;
+
+  const onConfirmReplace = async () => {
+    if (!replaceDialog?.store) return;
+    const store = replaceDialog.store;
+    setReplaceDialog(null);
+    setReplaceBusy(false);
+    try {
+      await runStoreCrawl(store, true);
+    } catch (err) {
+      const msg = err.message || 'کراول این فروشگاه ناموفق بود.';
+      setError(msg);
+      flash(msg, 'error');
+    }
+  };
+
   return (
     <>
       <div className="admin-page-head">
@@ -809,6 +941,14 @@ function ActiveStoresTab() {
 
       {error && <div className="admin-alert">{error}</div>}
       {success && <p className="muted">{success}</p>}
+      {pageJob ? (
+        <CrawlProgressBar
+          job={pageJob}
+          label={describeCrawlJob(pageJob, storeNames)}
+          onStop={() => onStopCrawl(pageJob)}
+          stopping={stoppingId === (pageJob.id || pageJob.jobId)}
+        />
+      ) : null}
 
       {loading ? (
         <p className="muted">در حال بارگذاری...</p>
@@ -832,14 +972,25 @@ function ActiveStoresTab() {
               <tbody>
                 {items.map((s) => {
                   const health = crawlStatusLabel(s);
+                  const storeJob = jobForStore(activeJobs, s.id);
+                  const crawling = Boolean(storeJob);
                   return (
-                  <tr key={s.id}>
+                  <tr key={s.id} className={crawling ? 'is-crawling' : undefined}>
                     <td>
                       <code>{s.id}</code>
                     </td>
                     <td>
                       <strong>{s.nameFa || s.name}</strong>
                       <div className="muted small">{s.name}</div>
+                      {storeJob ? (
+                        <CrawlProgressBar
+                          compact
+                          job={storeJob}
+                          label={describeCrawlJob(storeJob, storeNames)}
+                          onStop={() => onStopCrawl(storeJob)}
+                          stopping={stoppingId === (storeJob.id || storeJob.jobId)}
+                        />
+                      ) : null}
                     </td>
                     <td>
                       {s.storeKind === 'physical' ? (
@@ -915,10 +1066,9 @@ function ActiveStoresTab() {
                           <button
                             type="button"
                             className="btn-ghost"
-                            disabled={busy}
                             onClick={() => onCrawlStore(s)}
                           >
-                            کراول
+                            {crawling ? 'کراول…' : 'کراول'}
                           </button>
                         ) : (
                           <>
@@ -957,6 +1107,19 @@ function ActiveStoresTab() {
           <Pagination page={page} count={count} pageSize={ADMIN_PAGE_SIZE} onChange={setPage} />
         </>
       )}
+
+      {replaceDialog ? (
+        <CrawlReplaceDialog
+          activeJobs={replaceDialog.active || activeJobs}
+          names={storeNames}
+          nextLabel={describeNextCrawl(replaceDialog.next)}
+          busy={replaceBusy}
+          onConfirm={onConfirmReplace}
+          onClose={() => {
+            if (!replaceBusy) setReplaceDialog(null);
+          }}
+        />
+      ) : null}
 
       {form && (
         <ModalSheet onClose={closeForm}>

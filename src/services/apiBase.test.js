@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { isCookieSpaHost, resolveApiBase } from './apiBase';
+
+describe('apiBase', () => {
+  it('treats admin.coremega.ir as a cookie SPA host', () => {
+    expect(isCookieSpaHost('admin.coremega.ir')).toBe(true);
+    expect(isCookieSpaHost('coremega-admin.vercel.app')).toBe(true);
+    expect(isCookieSpaHost('localhost')).toBe(false);
+  });
+
+  it('uses same-origin /api/v1 on the live admin host even if env points at Railway', () => {
+    expect(
+      resolveApiBase('https://api-production-1eef8.up.railway.app/api/v1', {
+        hostname: 'admin.coremega.ir',
+        origin: 'https://admin.coremega.ir',
+      }),
+    ).toBe('https://admin.coremega.ir/api/v1/');
+  });
+
+  it('keeps the local Django URL on localhost', () => {
+    expect(
+      resolveApiBase('http://127.0.0.1:8000/api/v1', {
+        hostname: 'localhost',
+        origin: 'http://localhost:5174',
+      }),
+    ).toBe('http://127.0.0.1:8000/api/v1/');
+  });
+});

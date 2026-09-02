@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { to: '/trusted-sites', label: 'کراول بلاگ', icon: 'blog' },
   { to: '/blog-writer', label: 'نویسنده دستی', icon: 'blog' },
   { to: '/clicks', label: 'کلیک‌ها', icon: 'cursor' },
+  { to: '/analytics', label: 'بازدید سایت', icon: 'dashboard' },
   { to: '/about', label: 'درباره ما / شفافیت', icon: 'about' },
   { to: '/reviews', label: 'نظرات و رأی‌ها', icon: 'reviews' },
   { to: '/offers', label: 'قیمت‌ها', icon: 'prices' },

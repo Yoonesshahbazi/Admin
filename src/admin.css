@@ -1351,25 +1351,52 @@
   background: var(--bg-elevated);
 }
 
+.admin-sync-progress.is-compact {
+  margin: 0.45rem 0 0;
+  padding: 0.45rem 0.55rem;
+}
+
+.admin-table tr.is-crawling > td {
+  background: rgba(255, 145, 16, 0.07);
+}
+
 .admin-sync-progress__head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.4rem;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
 }
 
 .admin-sync-progress__head strong {
   font-variant-numeric: tabular-nums;
-  font-size: 1.05rem;
+  font-size: 0.92rem;
+}
+
+.admin-sync-progress__eta {
+  font-size: 0.68rem;
+  letter-spacing: 0.01em;
+  opacity: 0.65;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-sync-progress__stop {
+  margin-inline-start: auto;
+  padding: 0.12rem 0.45rem;
+  font-size: 0.72rem;
+  line-height: 1.2;
 }
 
 .admin-sync-progress__bar {
-  height: 8px;
+  height: 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
-  margin-bottom: 0.45rem;
+}
+
+.admin-sync-progress.is-compact .admin-sync-progress__bar {
+  height: 5px;
 }
 
 .admin-sync-progress__bar span {

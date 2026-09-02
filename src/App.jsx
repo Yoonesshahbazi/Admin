@@ -11,6 +11,7 @@ import AdminOffers from './pages/AdminOffers';
 import AdminUsers from './pages/AdminUsers';
 import AdminSyncedGames from './pages/AdminSyncedGames';
 import AdminClicks from './pages/AdminClicks';
+import AdminAnalytics from './pages/AdminAnalytics';
 import AdminAbout from './pages/AdminAbout';
 import AdminSponsorAds from './pages/AdminSponsorAds';
 import AdminTrustedSites from './pages/AdminTrustedSites';
@@ -62,6 +63,7 @@ export default function App() {
             <Route path="blog-writer" element={<AdminBlogWriter />} />
             <Route path="telegram-games" element={<AdminTelegramGames />} />
             <Route path="clicks" element={<AdminClicks />} />
+            <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="about" element={<AdminAbout />} />
             <Route path="reviews" element={<AdminReviews />} />
             <Route

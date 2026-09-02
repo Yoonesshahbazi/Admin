@@ -1,4 +1,6 @@
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1';
+import { resolveApiBase } from './apiBase';
+
+const ENV_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1';
 
 /** @deprecated — httpOnly cookie auth */
 export function getToken() {
@@ -14,11 +16,16 @@ export function setToken() {
 }
 
 function resolveBase() {
-  const base = BASE_URL.replace(/\/$/, '');
-  if (base.startsWith('http://') || base.startsWith('https://')) return `${base}/`;
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:5174';
-  return `${origin}${base.startsWith('/') ? base : `/${base}`}/`;
+  if (typeof window === 'undefined') {
+    return resolveApiBase(ENV_BASE);
+  }
+  return resolveApiBase(ENV_BASE, {
+    hostname: window.location.hostname,
+    origin: window.location.origin,
+  });
 }
+
+const BASE_URL = ENV_BASE;
 
 function buildUrl(path, params) {
   const url = new URL(path.replace(/^\//, ''), resolveBase());

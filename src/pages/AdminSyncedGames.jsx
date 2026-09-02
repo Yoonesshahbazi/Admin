@@ -2,10 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
 import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
+import {
+  activeJobsFrom,
+  describeNextCrawl,
+  isRunningStatus,
+} from '../utils/syncJobs';
 import Pagination from '../components/Pagination';
 import Select from '../components/Select';
 import EmptyState from '../components/EmptyState';
 import MoreInfo from '../components/MoreInfo';
+import CrawlProgressBar from '../components/CrawlProgressBar';
+import CrawlReplaceDialog from '../components/CrawlReplaceDialog';
 
 function formatDate(iso) {
   if (!iso) return '—';
@@ -21,19 +28,6 @@ function formatPrice(n) {
   return `${Number(n).toLocaleString('fa-IR')} تومان`;
 }
 
-function formatEta(seconds) {
-  if (seconds == null || seconds === '') return '';
-  const s = Number(seconds);
-  if (!Number.isFinite(s)) return '';
-  if (s <= 0) return 'چند لحظه';
-  if (s < 60) return `حدود ${Math.round(s)} ثانیه`;
-  const m = Math.round(s / 60);
-  if (m < 60) return `حدود ${m} دقیقه`;
-  const h = Math.floor(m / 60);
-  const rm = m % 60;
-  return rm ? `حدود ${h} ساعت و ${rm} دقیقه` : `حدود ${h} ساعت`;
-}
-
 export default function AdminSyncedGames() {
   const [items, setItems] = useState([]);
   const [count, setCount] = useState(0);
@@ -45,6 +39,10 @@ export default function AdminSyncedGames() {
   const [syncing, setSyncing] = useState(false);
   const [msg, setMsg] = useState('');
   const [job, setJob] = useState(null);
+  const [activeJobs, setActiveJobs] = useState([]);
+  const [replaceDialog, setReplaceDialog] = useState(null);
+  const [replaceBusy, setReplaceBusy] = useState(false);
+  const [stoppingId, setStoppingId] = useState(null);
   const pollRef = useRef(null);
 
   useEffect(() => {
@@ -88,56 +86,30 @@ export default function AdminSyncedGames() {
         const status = await adminApi.syncOffersStatus(
           jobId ? { job: jobId } : undefined
         );
-        setJob(status);
-        const running =
-          status.status === 'running' ||
-          status.status === 'pending' ||
-          status.status === 'started' ||
-          status.status === 'busy';
+        const active = activeJobsFrom(status);
+        setActiveJobs(active);
+        const display =
+          (jobId && status?.id && String(status.id) === String(jobId)
+            ? status
+            : null) ||
+          active[0] ||
+          status;
+        setJob(display);
+        const running = active.length > 0 || isRunningStatus(display?.status);
         if (!running) {
           setSyncing(false);
           stopPoll();
-          if (status.status === 'completed') {
-            const s = status.summary || {};
+          if (display?.status === 'completed') {
+            const s = display.summary || {};
             setMsg(
               `همگام‌سازی تمام شد — upsert=${s.upserted ?? '—'} · حذف=${s.deleted ?? '—'} · کشف=${s.discovered ?? '—'}`
             );
             load();
-          } else if (status.status === 'failed') {
-            setError(status.error || 'همگام‌سازی ناموفق بود');
+          } else if (display?.status === 'failed') {
+            setError(display.error || 'همگام‌سازی ناموفق بود');
           }
         } else {
           setSyncing(true);
-          const pct = status.progressPct ?? status.progress_pct;
-          const eta = status.etaSeconds ?? status.eta_seconds;
-          const etaLabel = formatEta(eta);
-          const cur = status.currentGame || status.current_game || '';
-          const phase = status.phase || '';
-          const doneStores = status.doneStores ?? status.done_stores;
-          const totalStores = status.totalStores ?? status.total_stores;
-          const phaseFa =
-            phase === 'discovering'
-              ? 'کشف بازی‌های جدید'
-              : phase === 'queue'
-                ? 'صف فروشگاه‌ها'
-                : phase === 'pending'
-                  ? 'در صف'
-                  : 'همگام‌سازی قیمت';
-          const storeBit =
-            phase === 'queue' && totalStores != null
-              ? `· فروشگاه ${doneStores ?? 0}/${totalStores}`
-              : '';
-          setMsg(
-            [
-              `${phaseFa}…`,
-              pct != null ? `${pct}%` : '',
-              storeBit,
-              etaLabel ? `· باقی‌مانده ${etaLabel}` : '',
-              cur ? `— ${cur}` : '',
-            ]
-              .filter(Boolean)
-              .join(' ')
-          );
         }
         return status;
       } catch {
@@ -152,32 +124,48 @@ export default function AdminSyncedGames() {
     return stopPoll;
   }, [refreshJob]);
 
-  const startSync = async (payload, label) => {
+  const runSync = async (payload, label, force) => {
     setSyncing(true);
     setMsg(label);
     setError('');
+    const result = await adminApi.syncOffers(
+      force ? { ...payload, force: true } : payload
+    );
+    const jobId = result.jobId || result.job_id || result.job?.id;
+    setMsg(result.detail || 'شروع شد.');
+    if (jobId) {
+      await refreshJob(jobId);
+      stopPoll();
+      pollRef.current = setInterval(() => refreshJob(jobId), 4000);
+    } else {
+      setSyncing(false);
+      setTimeout(() => load(), 8000);
+    }
+  };
+
+  const startSync = async (payload, label, next) => {
     try {
-      let result;
-      try {
-        result = await adminApi.syncOffers(payload);
-      } catch (e) {
-        // If previous job is a zombie "busy", force-restart once.
-        if (String(e.message || '').includes('در حال اجرا') || e.status === 409) {
-          result = await adminApi.syncOffers({ ...payload, force: true });
-        } else {
-          throw e;
-        }
+      const status = await adminApi.syncOffersStatus();
+      const active = activeJobsFrom(status);
+      if (active.length) {
+        setReplaceDialog({ payload, label, next, active });
+        return;
       }
-      const jobId = result.jobId || result.job_id || result.job?.id;
-      setMsg(result.detail || 'شروع شد.');
-      if (jobId) {
-        await refreshJob(jobId);
-        stopPoll();
-        pollRef.current = setInterval(() => refreshJob(jobId), 4000);
-      } else {
-        setSyncing(false);
-        setTimeout(() => load(), 8000);
-      }
+      await runSync(payload, label, false);
+    } catch (e) {
+      setError(e.message);
+      setMsg('');
+      setSyncing(false);
+    }
+  };
+
+  const onConfirmReplace = async () => {
+    if (!replaceDialog) return;
+    const pending = replaceDialog;
+    setReplaceDialog(null);
+    setReplaceBusy(false);
+    try {
+      await runSync(pending.payload, pending.label, true);
     } catch (e) {
       setError(e.message);
       setMsg('');
@@ -186,26 +174,47 @@ export default function AdminSyncedGames() {
   };
 
   const onSyncAll = () =>
-    startSync({}, 'همگام‌سازی صف فروشگاه‌ها شروع شد…');
+    startSync({}, 'همگام‌سازی صف فروشگاه‌ها شروع شد…', { type: 'global' });
 
   const onSyncMissing = () =>
     startSync(
       { missingOnly: true },
-      'همگام‌سازی فقط بازی‌های ناموجود شروع شد…'
+      'همگام‌سازی فقط بازی‌های ناموجود شروع شد…',
+      { type: 'missing' }
     );
 
   const onDiscover = () =>
-    startSync({ discoverOnly: true }, 'کشف بازی‌های جدید از فروشگاه‌ها شروع شد…');
+    startSync(
+      { discoverOnly: true },
+      'کشف بازی‌های جدید از فروشگاه‌ها شروع شد…',
+      { type: 'discover' }
+    );
 
   const onSyncGame = (gameId) =>
-    startSync({ gameId }, `همگام‌سازی بازی ${gameId} شروع شد…`);
+    startSync(
+      { gameId },
+      `همگام‌سازی بازی ${gameId} شروع شد…`,
+      { type: 'game', gameId }
+    );
 
-  const pct = job?.progressPct ?? job?.progress_pct;
-  const etaLabel = formatEta(job?.etaSeconds ?? job?.eta_seconds);
-  const doneStores = job?.doneStores ?? job?.done_stores;
-  const totalStores = job?.totalStores ?? job?.total_stores;
+  const onStopCrawl = async (target) => {
+    const jobId = target?.id || target?.jobId || target?.job_id;
+    if (!jobId) return;
+    setStoppingId(jobId);
+    try {
+      const result = await adminApi.syncOffers({ cancel: true, jobId });
+      setMsg(result.detail || 'کراول متوقف شد.');
+      await refreshJob();
+    } catch (e) {
+      setError(e.message || 'توقف کراول ناموفق بود.');
+    } finally {
+      setStoppingId(null);
+    }
+  };
+
+  const displayJob = activeJobs[0] || job;
   const jobRunning =
-    syncing || job?.status === 'running' || job?.status === 'pending';
+    syncing || activeJobs.length > 0 || isRunningStatus(displayJob?.status);
 
   return (
     <div className="admin-page">
@@ -225,57 +234,29 @@ export default function AdminSyncedGames() {
           <button type="button" className="btn-ghost" onClick={load} disabled={loading}>
             تازه‌سازی
           </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={onDiscover}
-            disabled={jobRunning}
-          >
+          <button type="button" className="btn-ghost" onClick={onDiscover}>
             کشف بازی جدید
           </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={onSyncMissing}
-            disabled={jobRunning}
-          >
+          <button type="button" className="btn-ghost" onClick={onSyncMissing}>
             فقط ناموجودها
           </button>
           <button
             type="button"
             className="btn-accent"
             onClick={onSyncAll}
-            disabled={jobRunning}
+            aria-label="بروزرسانی همه"
           >
             {jobRunning ? 'در حال همگام‌سازی…' : 'بروزرسانی همه'}
           </button>
         </div>
       </div>
 
-      {jobRunning && pct != null ? (
-        <div className="admin-sync-progress" aria-live="polite">
-          <div className="admin-sync-progress__head">
-            <strong>{Number(pct).toLocaleString('fa-IR')}٪</strong>
-            {etaLabel ? (
-              <span className="muted small">باقی‌مانده {etaLabel}</span>
-            ) : (
-              <span className="muted small">در حال برآورد زمان…</span>
-            )}
-          </div>
-          <div className="admin-sync-progress__bar">
-            <span style={{ width: `${Math.min(100, Number(pct) || 0)}%` }} />
-          </div>
-          <p className="muted small">
-            {totalStores != null
-              ? `فروشگاه ${doneStores ?? 0} / ${totalStores}`
-              : `${job?.doneGames ?? job?.done_games ?? 0} / ${
-                  job?.totalGames ?? job?.total_games ?? '—'
-                } بازی`}
-            {job?.currentGame || job?.current_game
-              ? ` — ${job.currentGame || job.current_game}`
-              : ''}
-          </p>
-        </div>
+      {jobRunning && displayJob ? (
+        <CrawlProgressBar
+          job={displayJob}
+          onStop={displayJob.id ? () => onStopCrawl(displayJob) : undefined}
+          stopping={stoppingId === displayJob.id}
+        />
       ) : null}
 
       <div className="admin-toolbar">
@@ -355,7 +336,6 @@ export default function AdminSyncedGames() {
                         <button
                           type="button"
                           className="btn-ghost"
-                          disabled={jobRunning}
                           onClick={() => onSyncGame(g.id)}
                         >
                           کراول
@@ -373,6 +353,17 @@ export default function AdminSyncedGames() {
           <Pagination page={page} count={count} pageSize={ADMIN_PAGE_SIZE} onChange={setPage} />
         </>
       )}
+      {replaceDialog ? (
+        <CrawlReplaceDialog
+          activeJobs={replaceDialog.active || activeJobs}
+          nextLabel={describeNextCrawl(replaceDialog.next)}
+          busy={replaceBusy}
+          onConfirm={onConfirmReplace}
+          onClose={() => {
+            if (!replaceBusy) setReplaceDialog(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
