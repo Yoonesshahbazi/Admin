@@ -17,6 +17,23 @@ export default defineConfig({
   },
   server: {
     host: '0.0.0.0',
-    port: 5173,
+    // Front occupies 5173; Admin local-dev is 5174.
+    port: 5174,
+    /* Same-origin /api/v1 so httpOnly admin cookies (SameSite=Lax) are sent.
+       Direct browser calls to :8000 look logged-in after POST /login, then 401 on GET. */
+    proxy: {
+      '/api': {
+        target:
+          process.env.DEV_API_TARGET ||
+          (process.env.LOCAL_API === '0'
+            ? 'https://coremega-api-staging-4929ecf2dd-coremega-api.apps.ir-central1.arvancaas.ir'
+            : 'http://127.0.0.1:8000'),
+        changeOrigin: true,
+      },
+      '/media': {
+        target: 'https://coremega-media-staging.s3.ir-thr-at1.arvanstorage.ir',
+        changeOrigin: true,
+      },
+    },
   },
 })

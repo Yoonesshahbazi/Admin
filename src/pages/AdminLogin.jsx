@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../context/AdminAuthContext';
+import { isLocalDevHost } from '../services/apiBase';
 
 export default function AdminLogin() {
-  const { login, isAuthenticated, loading } = useAdminAuth();
+  const { login, isAuthenticated, loading, flash } = useAdminAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const localDev =
+    typeof window !== 'undefined' && isLocalDevHost(window.location.hostname);
 
   if (!loading && isAuthenticated) {
     return <Navigate to="/" replace />;
@@ -22,7 +25,9 @@ export default function AdminLogin() {
       await login(username.trim(), password);
       navigate('/');
     } catch (err) {
-      setError(err.message || 'ورود ناموفق بود');
+      const msg = err.message || 'ورود ناموفق بود';
+      setError(msg);
+      flash(msg, 'error');
     } finally {
       setBusy(false);
     }
@@ -34,6 +39,9 @@ export default function AdminLogin() {
         <img src="/logo.png" alt="Coremega" className="admin-login-logo" />
         <h1>ورود ادمین</h1>
         <p className="muted">مدیریت بازی‌ها، فروشگاه‌ها و نظرات Coremega</p>
+        {localDev ? (
+          <p className="muted">لوکال: <code>devlocal</code> / <code>LocalTest99!</code></p>
+        ) : null}
 
         {error && <div className="admin-alert">{error}</div>}
 

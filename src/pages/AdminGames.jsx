@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
 import { mediaUrl } from '../utils/media';
+import { formatGameStock } from '../utils/gameStock';
 import { ADMIN_PAGE_SIZE, unwrapList } from '../utils/pagination';
 import Pagination from '../components/Pagination';
 import ImageUploadField from '../components/ImageUploadField';
@@ -9,6 +10,7 @@ import EmptyState from '../components/EmptyState';
 import MoreInfo from '../components/MoreInfo';
 import ModalCloseButton from '../components/ModalCloseButton';
 import ModalSheet from '../components/ModalSheet';
+import { useAdminAuth } from '../context/AdminAuthContext';
 
 const EMPTY = {
   id: '',
@@ -85,6 +87,19 @@ function toPayload(form, isCreate) {
 
 function hasPersianScript(text) {
   return /[\u0600-\u06FF]/.test(text || '');
+}
+
+function StockCell({ game }) {
+  const stock = formatGameStock(game);
+  if (!stock.inStock) {
+    return <span className="muted">{stock.label}</span>;
+  }
+  return (
+    <div className="admin-badge-row">
+      <span className="admin-badge success">موجود</span>
+      <span className="admin-badge soft">{stock.capacityLabel}</span>
+    </div>
+  );
 }
 
 function SpecialBadges({ game }) {
@@ -220,6 +235,7 @@ function GameStoreLinks({ gameId }) {
 }
 
 export default function AdminGames() {
+  const { flash } = useAdminAuth();
   const [items, setItems] = useState([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -253,11 +269,13 @@ export default function AdminGames() {
       setItems(results);
       setCount(total);
     } catch (e) {
-      setError(e.message);
+      const msg = e.message || 'بارگذاری لیست بازی‌ها ناموفق بود';
+      setError(msg);
+      flash(msg, 'error');
     } finally {
       setLoading(false);
     }
-  }, [q, consoleFilter, kindFilter, page]);
+  }, [q, consoleFilter, kindFilter, page, flash]);
 
   useEffect(() => {
     load();
@@ -301,6 +319,7 @@ export default function AdminGames() {
       if (editingId) {
         await adminApi.updateGame(editingId, payload);
         setSuccess('بازی به‌روزرسانی شد.');
+        flash('بازی به‌روزرسانی شد.', 'success');
       } else {
         const storeId = (form.storeId || '').trim();
         if (!storeId) {
@@ -343,11 +362,17 @@ export default function AdminGames() {
         setSuccess(
           `بازی ساخته شد و با ${linked} ظرفیت به فروشگاه «${storeLabel}» متصل شد.`,
         );
+        flash(
+          `بازی ساخته شد و با ${linked} ظرفیت به فروشگاه «${storeLabel}» متصل شد.`,
+          'success',
+        );
       }
       closeForm();
       await load();
     } catch (err) {
-      setError(err.message || 'ذخیره ناموفق بود');
+      const msg = err.message || 'ذخیره ناموفق بود';
+      setError(msg);
+      flash(msg, 'error');
     } finally {
       setBusy(false);
     }
@@ -359,9 +384,12 @@ export default function AdminGames() {
     setError('');
     try {
       await adminApi.deleteGame(id);
+      flash('بازی حذف شد.', 'success');
       await load();
     } catch (err) {
-      setError(err.message || 'حذف ناموفق بود');
+      const msg = err.message || 'حذف ناموفق بود';
+      setError(msg);
+      flash(msg, 'error');
     } finally {
       setBusy(false);
     }
@@ -420,6 +448,7 @@ export default function AdminGames() {
                   <th>شناسه</th>
                   <th>عنوان</th>
                   <th>کنسول</th>
+                  <th>موجودی</th>
                   <th>ویژه</th>
                   <th />
                 </tr>
@@ -427,13 +456,17 @@ export default function AdminGames() {
               <tbody>
                 {items.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="admin-empty-cell">
-                      <EmptyState
-                        variant="table"
-                        icon="games"
-                        title="بازی‌ای یافت نشد"
-                        description="بازی جدید بساز یا عبارت جستجو را عوض کن."
-                      />
+                    <td colSpan={7} className="admin-empty-cell">
+                      {error ? (
+                        <p className="muted">لیست بازی‌ها بارگذاری نشد.</p>
+                      ) : (
+                        <EmptyState
+                          variant="table"
+                          icon="games"
+                          title="بازی‌ای یافت نشد"
+                          description="بازی جدید بساز یا عبارت جستجو را عوض کن."
+                        />
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -463,15 +496,19 @@ export default function AdminGames() {
                       </td>
                       <td>{g.console === 'xbox' ? 'Xbox' : 'PS'}</td>
                       <td>
+                        <StockCell game={g} />
+                      </td>
+                      <td>
                         <SpecialBadges game={g} />
                       </td>
                       <td className="admin-actions">
-                        <div className="admin-actions-inner">                        <button type="button" className="btn-ghost" onClick={() => openEdit(g)}>
-                          ویرایش
-                        </button>
-                        <button type="button" className="btn-danger" onClick={() => onDelete(g.id)}>
-                          حذف
-                        </button>
+                        <div className="admin-actions-inner">
+                          <button type="button" className="btn-ghost" onClick={() => openEdit(g)}>
+                            ویرایش
+                          </button>
+                          <button type="button" className="btn-danger" onClick={() => onDelete(g.id)}>
+                            حذف
+                          </button>
                         </div>
                       </td>
                     </tr>

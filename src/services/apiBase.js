@@ -3,9 +3,14 @@
  * Vercel Production env sometimes bakes the Railway URL into the bundle;
  * on deployed hosts we always use this origin + /api/v1 (vercel.json rewrite).
  */
+export function isLocalDevHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  return host === 'localhost' || host === '127.0.0.1';
+}
+
 export function isCookieSpaHost(hostname) {
   const host = String(hostname || '').toLowerCase();
-  if (!host || host === 'localhost' || host === '127.0.0.1') return false;
+  if (!host || isLocalDevHost(host)) return false;
   return (
     host === 'coremega.ir' ||
     host.endsWith('.coremega.ir') ||
@@ -19,7 +24,7 @@ export function resolveApiBase(
   envBase,
   { hostname = '', origin = '' } = {},
 ) {
-  const env = String(envBase || 'http://127.0.0.1:8000/api/v1').replace(/\/$/, '');
+  const env = String(envBase || '/api/v1').replace(/\/$/, '');
   const orig = String(origin || '').replace(/\/$/, '');
   if (orig && isCookieSpaHost(hostname)) {
     return `${orig}/api/v1/`;
