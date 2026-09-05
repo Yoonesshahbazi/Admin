@@ -15,6 +15,9 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.js'],
     css: false,
   },
+  build: {
+    cssMinify: false,
+  },
   server: {
     host: '0.0.0.0',
     // Front occupies 5173; Admin local-dev is 5174.
