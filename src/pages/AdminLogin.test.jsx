@@ -11,9 +11,10 @@ const src = readFileSync(
 );
 
 describe('AdminLogin local hint', () => {
-  it('only treats loopback hosts as local', () => {
+  it('treats loopback and private LAN as local, not production admin', () => {
     expect(isLocalDevHost('127.0.0.1')).toBe(true);
     expect(isLocalDevHost('localhost')).toBe(true);
+    expect(isLocalDevHost('10.103.147.216')).toBe(true);
     expect(isLocalDevHost('admin.coremega.ir')).toBe(false);
   });
 
@@ -21,5 +22,6 @@ describe('AdminLogin local hint', () => {
     expect(src).toContain('isLocalDevHost');
     expect(src).toContain('devlocal');
     expect(src).toContain('LocalTest99!');
+    expect(src).toContain('http://127.0.0.1:5174');
   });
 });

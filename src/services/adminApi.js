@@ -219,6 +219,9 @@ export const adminApi = {
   listBlogPosts(params) {
     return get('/manage/blog-posts/', params);
   },
+  getBlogPost(slug) {
+    return get(`/manage/blog-posts/${slug}/`);
+  },
   createBlogPost(payload) {
     return post('/manage/blog-posts/', payload);
   },

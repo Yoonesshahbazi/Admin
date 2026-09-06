@@ -19,9 +19,12 @@ export default defineConfig({
     cssMinify: false,
   },
   server: {
-    host: '0.0.0.0',
+    // Listen on loopback + LAN so localhost and 127.0.0.1 both work on macOS.
+    // Prefer http://127.0.0.1:5174 — Network IPs also work via the /api proxy.
+    host: true,
     // Front occupies 5173; Admin local-dev is 5174.
     port: 5174,
+    strictPort: true,
     /* Same-origin /api/v1 so httpOnly admin cookies (SameSite=Lax) are sent.
        Direct browser calls to :8000 look logged-in after POST /login, then 401 on GET. */
     proxy: {

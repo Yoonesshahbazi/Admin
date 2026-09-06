@@ -79,8 +79,18 @@ function jsonHeaders(extra = {}) {
   return { Accept: 'application/json', ...extra };
 }
 
+async function doFetch(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch {
+    throw new Error(
+      'ارتباط با API برقرار نشد. فقط http://127.0.0.1:5174 را باز کن و بکند لوکال را روشن نگه دار.',
+    );
+  }
+}
+
 export async function get(path, params) {
-  const res = await fetch(buildUrl(path, params), {
+  const res = await doFetch(buildUrl(path, params), {
     headers: jsonHeaders(),
     credentials: 'include',
   });
@@ -88,7 +98,7 @@ export async function get(path, params) {
 }
 
 export async function post(path, body) {
-  const res = await fetch(buildUrl(path), {
+  const res = await doFetch(buildUrl(path), {
     method: 'POST',
     headers: jsonHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body ?? {}),
@@ -98,7 +108,7 @@ export async function post(path, body) {
 }
 
 export async function postForm(path, formData) {
-  const res = await fetch(buildUrl(path), {
+  const res = await doFetch(buildUrl(path), {
     method: 'POST',
     headers: jsonHeaders(),
     body: formData,
@@ -108,7 +118,7 @@ export async function postForm(path, formData) {
 }
 
 export async function put(path, body) {
-  const res = await fetch(buildUrl(path), {
+  const res = await doFetch(buildUrl(path), {
     method: 'PUT',
     headers: jsonHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body ?? {}),
@@ -118,7 +128,7 @@ export async function put(path, body) {
 }
 
 export async function patch(path, body) {
-  const res = await fetch(buildUrl(path), {
+  const res = await doFetch(buildUrl(path), {
     method: 'PATCH',
     headers: jsonHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body ?? {}),
@@ -128,7 +138,7 @@ export async function patch(path, body) {
 }
 
 export async function del(path) {
-  const res = await fetch(buildUrl(path), {
+  const res = await doFetch(buildUrl(path), {
     method: 'DELETE',
     headers: jsonHeaders(),
     credentials: 'include',

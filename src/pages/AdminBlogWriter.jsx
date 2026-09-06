@@ -2,52 +2,96 @@ import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../services/adminApi';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { unwrapList } from '../utils/pagination';
+import Pagination from '../components/Pagination';
 import MoreInfo from '../components/MoreInfo';
 import ImageUploadField from '../components/ImageUploadField';
+import {
+  EMPTY_DRAFT,
+  coverRequired,
+  existingSavePayload,
+  postToDraft,
+} from './blogWriterForm';
 
-const EMPTY_DRAFT = {
-  titleFa: '',
-  bodyFa: '',
-  excerptFa: '',
-  gameId: '',
-  gameTitle: '',
-  slug: '',
-  coverImage: '',
-};
+const WRITER_LIST_SIZE = 200;
 
 export default function AdminBlogWriter() {
   const { flash } = useAdminAuth();
   const [topic, setTopic] = useState('');
   const [newsContext, setNewsContext] = useState('');
   const [gameId, setGameId] = useState('');
-  const [inspiration, setInspiration] = useState([]);
+  const [posts, setPosts] = useState([]);
+  const [postCount, setPostCount] = useState(0);
+  const [query, setQuery] = useState('');
+  const [listPage, setListPage] = useState(1);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const loadInspiration = useCallback(async () => {
+  const loadPosts = useCallback(async (q = query, pageNum = listPage) => {
     try {
-      const data = await adminApi.listBlogPosts({ page: 1, page_size: 12 });
-      const { results } = unwrapList(data);
-      setInspiration(results || []);
-    } catch {
-      setInspiration([]);
+      const data = await adminApi.listBlogPosts({
+        page: pageNum,
+        page_size: WRITER_LIST_SIZE,
+        q: q.trim() || undefined,
+      });
+      const { results, count } = unwrapList(data);
+      setPosts(results || []);
+      setPostCount(count);
+    } catch (err) {
+      setPosts([]);
+      setPostCount(0);
+      flash(err.message || 'بارگذاری مطالب ناموفق بود', 'error');
     }
-  }, []);
+  }, [flash, query, listPage]);
 
   useEffect(() => {
-    loadInspiration();
-  }, [loadInspiration]);
+    let cancelled = false;
+    const t = window.setTimeout(async () => {
+      try {
+        const data = await adminApi.listBlogPosts({
+          page: listPage,
+          page_size: WRITER_LIST_SIZE,
+          q: query.trim() || undefined,
+        });
+        if (cancelled) return;
+        const { results, count } = unwrapList(data);
+        setPosts(results || []);
+        setPostCount(count);
+      } catch (err) {
+        if (cancelled) return;
+        setPosts([]);
+        setPostCount(0);
+        flash(err.message || 'بارگذاری مطالب ناموفق بود', 'error');
+      }
+    }, 220);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [query, listPage, flash]);
 
-  const usePostAsContext = (post) => {
-    setTopic(post.titleFa || post.title || '');
-    setNewsContext(
-      [post.titleFa || post.title, post.excerptFa || post.excerpt, post.sourceUrl]
-        .filter(Boolean)
-        .join('\n\n'),
-    );
-    if (post.relatedGameId) setGameId(post.relatedGameId);
-    flash('زمینه از مطلب انتخاب‌شده پر شد.', 'info');
+  const startManual = () => {
+    setDraft({
+      ...EMPTY_DRAFT,
+      gameId: gameId.trim(),
+    });
+    flash('فرم دستی باز شد — بدون لیارا ذخیره می‌شود.', 'info');
+  };
+
+  const openExisting = async (post) => {
+    setBusy(true);
+    setError('');
+    try {
+      const full = await adminApi.getBlogPost(post.slug);
+      setDraft(postToDraft(full || post));
+      setGameId(full?.relatedGameId || post.relatedGameId || '');
+      flash('مطلب برای ویرایش دستی بارگذاری شد.', 'info');
+    } catch (err) {
+      setError(err.message || 'بارگذاری مطلب ناموفق بود');
+      flash(err.message || 'بارگذاری مطلب ناموفق بود', 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const onDraft = async () => {
@@ -66,7 +110,7 @@ export default function AdminBlogWriter() {
         gameId: res.gameId || gameId.trim(),
         gameTitle: res.gameTitle || '',
       });
-      flash('پیش‌نویس آماده شد — ویرایش کن و بعد منتشر کن.', 'success');
+      flash('پیش‌نویس لیارا آماده شد — ویرایش کن و ذخیره کن.', 'success');
     } catch (err) {
       setError(err.message || 'پیش‌نویس ناموفق بود');
       flash(err.message || 'پیش‌نویس ناموفق بود', 'error');
@@ -75,80 +119,93 @@ export default function AdminBlogWriter() {
     }
   };
 
-  const onPublish = async ({ published }) => {
+  const onSave = async ({ published } = {}) => {
     if (!draft?.titleFa?.trim() || !draft?.bodyFa?.trim()) {
-      flash('عنوان و متن پیش‌نویس لازم است.', 'error');
+      flash('عنوان و متن لازم است.', 'error');
       return;
     }
-    if (published && !draft.coverImage?.trim()) {
+    const isPublished =
+      published == null ? Boolean(draft.isPublished) : Boolean(published);
+    if (coverRequired(draft, isPublished)) {
       flash('برای انتشار، تصویر کاور بلاگ لازم است.', 'error');
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const res = await adminApi.publishBlogWriter({
-        titleFa: draft.titleFa.trim(),
-        bodyFa: draft.bodyFa.trim(),
-        excerptFa: draft.excerptFa.trim(),
-        gameId: draft.gameId.trim(),
-        slug: draft.slug.trim(),
-        coverImage: draft.coverImage.trim(),
-        isPublished: published,
-      });
-      const path = res.post?.path || `/blog/${res.post?.slug}`;
-      const live = path.startsWith('http') ? path : `https://coremega.ir${path}`;
-      flash(
-        published
-          ? `منتشر شد — ${live}`
-          : `به‌عنوان پیش‌نویس ذخیره شد — ${live}`,
-        'success',
-      );
+      if (draft.existing && draft.slug) {
+        await adminApi.updateBlogPost(
+          draft.slug,
+          existingSavePayload(draft, isPublished),
+        );
+        const live = `https://coremega.ir/blog/${draft.slug}`;
+        flash(`روی سایت ذخیره شد — ${live}`, 'success');
+      } else {
+        const res = await adminApi.publishBlogWriter({
+          titleFa: draft.titleFa.trim(),
+          bodyFa: draft.bodyFa.trim(),
+          excerptFa: draft.excerptFa.trim(),
+          gameId: draft.gameId.trim(),
+          slug: draft.slug.trim(),
+          coverImage: draft.coverImage.trim(),
+          isPublished,
+        });
+        const path = res.post?.path || `/blog/${res.post?.slug}`;
+        const live = path.startsWith('http') ? path : `https://coremega.ir${path}`;
+        flash(
+          isPublished ? `منتشر شد — ${live}` : `به‌عنوان پیش‌نویس ذخیره شد — ${live}`,
+          'success',
+        );
+      }
       setDraft(null);
       setTopic('');
       setNewsContext('');
-      await loadInspiration();
+      await loadPosts(query, listPage);
     } catch (err) {
-      setError(err.message || 'انتشار ناموفق بود');
-      flash(err.message || 'انتشار ناموفق بود', 'error');
+      setError(err.message || 'ذخیره ناموفق بود');
+      flash(err.message || 'ذخیره ناموفق بود', 'error');
     } finally {
       setBusy(false);
     }
+  };
+
+  const onSearch = (e) => {
+    e.preventDefault();
+    setListPage(1);
   };
 
   return (
     <div className="admin-page">
       <div className="admin-page-head">
         <div>
-          <h2>نویسنده دستی (گزینه دوم)</h2>
+          <h2>نویسنده / ویرایش بلاگ</h2>
           <p className="muted">
-            مکمل کراول بلاگ — مطلب اصلی با لیارا. مسیر اصلی همچنان کراول از سایت‌های معتبر است.
+            مطلب موجود سایت را همین‌جا ویرایش کن و ذخیره کن — بدون لیارا و بدون دیپلوی.
+            ساخت پیش‌نویس با لیارا اختیاری است.
           </p>
           <MoreInfo>
-            زمینهٔ خبر فقط الهام است (کپی/ترجمه ممنوع). بعد از انتشار در بخش اخبار بلاگ
-            دیده می‌شود؛ کمربند «راهنمای خرید» مخصوص راهنماهای SEO از قبل seed‌شده است.
-            برای CTA قیمت، شناسهٔ بازی کاتالوگ را درست پر کن.
+            ذخیره روی دیتابیس زنده می‌رود و در سایت دیده می‌شود. مطالب ویرایش‌شده با
+            کراول بعدی بازنویسی نمی‌شوند. برای مطلب جدید می‌توانی فرم دستی را باز کنی
+            یا از لیارا پیش‌نویس بگیری.
           </MoreInfo>
         </div>
       </div>
 
       {error ? <div className="admin-alert">{error}</div> : null}
 
-      <div
-        className={`admin-writer-layout${draft ? ' is-drafting' : ''}`}
-      >
+      <div className={`admin-writer-layout${draft ? ' is-drafting' : ''}`}>
         <div className="admin-writer-main">
           <section className="admin-panel">
             <div className="admin-panel-head">
               <h3>
                 <span className="admin-panel-step">۱</span>
-                ورودی
+                شروع کار
               </h3>
             </div>
 
             <div className="admin-form-grid">
               <label className="admin-field full">
-                <span>موضوع / زاویه مطلب</span>
+                <span>موضوع (فقط اگر بخواهی با لیارا پیش‌نویس بگیری)</span>
                 <input
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
@@ -168,18 +225,26 @@ export default function AdminBlogWriter() {
               <label className="admin-field">
                 <span>وضعیت</span>
                 <input
-                  value={busy ? 'در حال نوشتن با لیارا…' : 'آماده'}
+                  value={
+                    busy
+                      ? 'در حال کار…'
+                      : draft?.existing
+                        ? `ویرایش ${draft.slug}`
+                        : draft
+                          ? 'نوشته جدید'
+                          : 'آماده'
+                  }
                   readOnly
                   disabled
                 />
               </label>
               <label className="admin-field full admin-writer-mono">
-                <span>زمینهٔ خبر روز (فقط الهام)</span>
+                <span>زمینهٔ خبر (فقط الهام لیارا)</span>
                 <textarea
-                  rows={5}
+                  rows={4}
                   value={newsContext}
                   onChange={(e) => setNewsContext(e.target.value)}
-                  placeholder="خلاصه یا لینک خبر Eurogamer / IGN …"
+                  placeholder="اختیاری — اگر لیارا نمی‌خواهی خالی بگذار"
                   disabled={busy}
                 />
               </label>
@@ -189,6 +254,14 @@ export default function AdminBlogWriter() {
               <button
                 type="button"
                 className="btn-accent"
+                onClick={startManual}
+                disabled={busy}
+              >
+                شروع نوشته دستی
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
                 onClick={onDraft}
                 disabled={busy || (!topic.trim() && !newsContext.trim())}
               >
@@ -202,9 +275,13 @@ export default function AdminBlogWriter() {
               <div className="admin-panel-head">
                 <h3>
                   <span className="admin-panel-step">۲</span>
-                  ویرایش و انتشار
+                  {draft.existing ? 'ویرایش مطلب سایت' : 'ویرایش و انتشار'}
                 </h3>
-                {draft.gameTitle ? (
+                {draft.existing ? (
+                  <p className="admin-writer-chip" dir="ltr">
+                    {draft.slug}
+                  </p>
+                ) : draft.gameTitle ? (
                   <p className="admin-writer-chip">{draft.gameTitle}</p>
                 ) : null}
               </div>
@@ -221,14 +298,14 @@ export default function AdminBlogWriter() {
                   />
                 </label>
                 <label className="admin-field">
-                  <span>اسلاگ (خالی = خودکار)</span>
+                  <span>اسلاگ {draft.existing ? '(ثابت)' : '(خالی = خودکار)'}</span>
                   <input
                     value={draft.slug}
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, slug: e.target.value }))
                     }
                     placeholder="gheymat-account-..."
-                    disabled={busy}
+                    disabled={busy || draft.existing}
                     dir="ltr"
                   />
                 </label>
@@ -255,16 +332,29 @@ export default function AdminBlogWriter() {
                   />
                 </label>
                 <ImageUploadField
-                  label="تصویر کاور بلاگ"
+                  label="بارگذاری کاور بلاگ"
                   value={draft.coverImage}
-                  onChange={(v) =>
-                    setDraft((d) => ({ ...d, coverImage: v }))
-                  }
+                  onChange={(v) => setDraft((d) => ({ ...d, coverImage: v }))}
+                  onUploaded={() => flash('کاور آپلود شد.', 'success')}
                   folder="blog"
                   placeholder="/media/blog/… یا https://…"
                   previewClassName="admin-thumb-wide"
                   wide
                 />
+                <label className="admin-field">
+                  <span>انتشار روی سایت</span>
+                  <label className="admin-check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.isPublished)}
+                      onChange={(e) =>
+                        setDraft((d) => ({ ...d, isPublished: e.target.checked }))
+                      }
+                      disabled={busy}
+                    />
+                    منتشر شود
+                  </label>
+                </label>
                 <label className="admin-field full admin-writer-mono">
                   <span>متن HTML</span>
                   <textarea
@@ -283,17 +373,9 @@ export default function AdminBlogWriter() {
                   type="button"
                   className="btn-accent"
                   disabled={busy}
-                  onClick={() => onPublish({ published: true })}
+                  onClick={() => onSave()}
                 >
-                  انتشار
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  disabled={busy}
-                  onClick={() => onPublish({ published: false })}
-                >
-                  ذخیرهٔ پیش‌نویس
+                  ذخیره روی سایت
                 </button>
                 <button
                   type="button"
@@ -301,7 +383,7 @@ export default function AdminBlogWriter() {
                   disabled={busy}
                   onClick={() => setDraft(null)}
                 >
-                  دور انداختن
+                  انصراف
                 </button>
               </div>
             </section>
@@ -311,36 +393,62 @@ export default function AdminBlogWriter() {
         <aside className="admin-writer-side">
           <section className="admin-panel">
             <div className="admin-panel-head">
-              <h3>الهام از مطالب اخیر</h3>
+              <h3>مطالب سایت</h3>
             </div>
-            {inspiration.length === 0 ? (
-              <p className="muted small">مطلبی برای الهام نیست.</p>
+            <form className="admin-writer-search" onSubmit={onSearch}>
+              <input
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setListPage(1);
+                }}
+                placeholder="عنوان، اسلاگ، بازی یا متن مطلب"
+                disabled={busy}
+              />
+              <button type="submit" className="btn-ghost" disabled={busy}>
+                پیدا کن
+              </button>
+            </form>
+            {postCount > 0 ? (
+              <p className="muted small">
+                {posts.length === postCount
+                  ? `${postCount} مطلب`
+                  : `${posts.length} از ${postCount} مطلب`}
+              </p>
+            ) : null}
+            {posts.length === 0 ? (
+              <p className="muted small">مطلبی پیدا نشد.</p>
             ) : (
               <ul className="admin-inspire-list">
-                {inspiration.slice(0, 8).map((post) => (
+                {posts.map((post) => (
                   <li key={post.slug}>
                     <button
                       type="button"
                       className="btn-ghost"
                       disabled={busy}
-                      onClick={() => usePostAsContext(post)}
+                      onClick={() => openExisting(post)}
                     >
-                      استفاده
+                      ویرایش
                     </button>
                     <div>
                       <div className="admin-inspire-title">
                         {post.titleFa || post.title || post.slug}
                       </div>
-                      {post.relatedGameId ? (
-                        <div className="admin-inspire-meta" dir="ltr">
-                          {post.relatedGameId}
-                        </div>
-                      ) : null}
+                      <div className="admin-inspire-meta" dir="ltr">
+                        {post.slug}
+                        {post.relatedGameId ? ` · ${post.relatedGameId}` : ''}
+                      </div>
                     </div>
                   </li>
                 ))}
               </ul>
             )}
+            <Pagination
+              page={listPage}
+              count={postCount}
+              pageSize={WRITER_LIST_SIZE}
+              onChange={setListPage}
+            />
           </section>
         </aside>
       </div>

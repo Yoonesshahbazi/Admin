@@ -40,7 +40,11 @@ export default function AdminLogin() {
         <h1>ورود ادمین</h1>
         <p className="muted">مدیریت بازی‌ها، فروشگاه‌ها و نظرات Coremega</p>
         {localDev ? (
-          <p className="muted">لوکال: <code>devlocal</code> / <code>LocalTest99!</code></p>
+          <p className="muted">
+            لوکال: <code>devlocal</code> / <code>LocalTest99!</code>
+            <br />
+            فقط <code>http://127.0.0.1:5174</code> را باز کن — نه آدرس Network.
+          </p>
         ) : null}
 
         {error && <div className="admin-alert">{error}</div>}

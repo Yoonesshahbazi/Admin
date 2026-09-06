@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { adminApi } from '../services/adminApi';
+import { useAdminAuth } from '../context/AdminAuthContext';
 import { mediaUrl } from '../utils/media';
 
 /**
@@ -14,7 +15,9 @@ export default function ImageUploadField({
   placeholder = 'یا مسیر/URL را اینجا بنویس…',
   previewClassName = 'admin-thumb',
   wide = false,
+  onUploaded,
 }) {
+  const { flash } = useAdminAuth();
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -31,8 +34,11 @@ export default function ImageUploadField({
       const next = res.path || res.url || '';
       if (!next) throw new Error('آپلود بدون آدرس برگشت');
       onChange(next);
+      if (typeof onUploaded === 'function') onUploaded(next);
     } catch (err) {
-      setError(err.message || 'آپلود ناموفق بود');
+      const msg = err.message || 'آپلود ناموفق بود';
+      setError(msg);
+      flash(msg, 'error');
     } finally {
       setUploading(false);
     }

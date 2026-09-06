@@ -15,7 +15,7 @@ import AdminAnalytics from './pages/AdminAnalytics';
 import AdminAbout from './pages/AdminAbout';
 import AdminSponsorAds from './pages/AdminSponsorAds';
 import AdminTrustedSites from './pages/AdminTrustedSites';
-import AdminBlogWriter from './pages/AdminBlogWriter';
+import AdminBlogWriter from './pages/AdminBlogWriter.jsx';
 import AdminTelegramGames from './pages/AdminTelegramGames';
 import './index.css';
 import './admin.css';

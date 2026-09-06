@@ -813,7 +813,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  max-height: 22rem;
+  max-height: min(70vh, 44rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -849,6 +849,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.admin-writer-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+}
+
+.admin-writer-search input {
+  width: 100%;
 }
 
 .admin-writer-actions {

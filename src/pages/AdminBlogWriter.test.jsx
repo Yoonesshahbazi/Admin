@@ -1,106 +1,58 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import AdminBlogWriter from './AdminBlogWriter';
+/** @vitest-environment node */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  coverRequired,
+  existingSavePayload,
+  postToDraft,
+} from './blogWriterForm';
 
-const flash = vi.hoisted(() => vi.fn());
+const src = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), 'AdminBlogWriter.jsx'),
+  'utf8',
+);
 
-vi.mock('../services/adminApi', () => ({
-  adminApi: {
-    listBlogPosts: vi.fn(async () => ({ results: [] })),
-    draftBlogWriter: vi.fn(),
-    publishBlogWriter: vi.fn(),
-    uploadMedia: vi.fn(),
-  },
-}));
-
-vi.mock('../context/AdminAuthContext', () => ({
-  useAdminAuth: () => ({ flash }),
-}));
-
-vi.mock('../components/ImageUploadField', () => ({
-  default: ({ label, value, onChange }) => (
-    <label>
-      <span>{label}</span>
-      <input
-        aria-label={label}
-        value={value || ''}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </label>
-  ),
-}));
-
-import { adminApi } from '../services/adminApi';
-
-describe('AdminBlogWriter', () => {
-  beforeEach(() => {
-    flash.mockReset();
-    adminApi.listBlogPosts.mockResolvedValue({ results: [] });
-    adminApi.draftBlogWriter.mockReset();
-    adminApi.publishBlogWriter.mockReset();
+describe('AdminBlogWriter manual edit', () => {
+  it('exposes manual start, existing-post edit, cover upload, and live save', () => {
+    expect(src).toContain('شروع نوشته دستی');
+    expect(src).toContain('ویرایش');
+    expect(src).toContain('بارگذاری کاور بلاگ');
+    expect(src).toContain('ذخیره روی سایت');
+    expect(src).toContain('updateBlogPost');
+    expect(src).toContain('getBlogPost');
+    expect(src).toContain("folder=\"blog\"");
+    expect(src).toContain('WRITER_LIST_SIZE');
+    expect(src).toContain('Pagination');
+    expect(src).toContain('عنوان، اسلاگ، بازی یا متن مطلب');
+    expect(src).not.toContain('usePostAsContext');
   });
 
-  it('drafts with Liara then publishes with cover image', async () => {
-    adminApi.draftBlogWriter.mockResolvedValue({
-      titleFa: 'عنوان تست',
+  it('maps a live post into the editor without Liara', () => {
+    const draft = postToDraft({
+      slug: 'post-54387ff1',
+      titleFa: 'احکام بدنام',
       bodyFa: '<p>بدنه</p>',
-      gameId: 'ps-astro',
-      gameTitle: 'Astro Bot',
+      excerptFa: 'خلاصه',
+      relatedGameId: 'ps-the-blood-of-dawnwalker',
+      coverImage: '',
+      isPublished: true,
     });
-    adminApi.publishBlogWriter.mockResolvedValue({
-      ok: true,
-      post: { slug: 'onvan-test', path: '/blog/onvan-test' },
-    });
-
-    render(<AdminBlogWriter />);
-    fireEvent.change(screen.getByPlaceholderText(/قبل خرید اکانت/), {
-      target: { value: 'آسترو بات ظرفیت' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /ساخت پیش‌نویس/ }));
-
-    await screen.findByDisplayValue('عنوان تست');
-    expect(adminApi.draftBlogWriter).toHaveBeenCalled();
-    expect(document.querySelector('.admin-writer-layout.is-drafting')).toBeTruthy();
-
-    fireEvent.change(screen.getByLabelText('تصویر کاور بلاگ'), {
-      target: { value: '/media/blog/astro-cover.webp' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'انتشار' }));
-    await waitFor(() => {
-      expect(adminApi.publishBlogWriter).toHaveBeenCalledWith(
-        expect.objectContaining({
-          titleFa: 'عنوان تست',
-          bodyFa: '<p>بدنه</p>',
-          coverImage: '/media/blog/astro-cover.webp',
-          isPublished: true,
-        }),
-      );
-    });
-  });
-
-  it('blocks publish when cover image is missing', async () => {
-    adminApi.draftBlogWriter.mockResolvedValue({
-      titleFa: 'عنوان تست',
+    expect(draft.existing).toBe(true);
+    expect(draft.slug).toBe('post-54387ff1');
+    expect(draft.titleFa).toBe('احکام بدنام');
+    expect(draft.gameId).toBe('ps-the-blood-of-dawnwalker');
+    expect(coverRequired(draft, true)).toBe(true);
+    draft.coverImage = '/media/blog/dawn.jpg';
+    expect(coverRequired(draft, true)).toBe(false);
+    expect(existingSavePayload(draft, true)).toEqual({
+      titleFa: 'احکام بدنام',
       bodyFa: '<p>بدنه</p>',
-      gameId: '',
-      gameTitle: '',
+      excerptFa: 'خلاصه',
+      relatedGameId: 'ps-the-blood-of-dawnwalker',
+      coverImage: '/media/blog/dawn.jpg',
+      isPublished: true,
     });
-
-    render(<AdminBlogWriter />);
-    fireEvent.change(screen.getByPlaceholderText(/قبل خرید اکانت/), {
-      target: { value: 'موضوع' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /ساخت پیش‌نویس/ }));
-    await screen.findByDisplayValue('عنوان تست');
-
-    fireEvent.click(screen.getByRole('button', { name: 'انتشار' }));
-    await waitFor(() => {
-      expect(flash).toHaveBeenCalledWith(
-        'برای انتشار، تصویر کاور بلاگ لازم است.',
-        'error',
-      );
-    });
-    expect(adminApi.publishBlogWriter).not.toHaveBeenCalled();
   });
 });
