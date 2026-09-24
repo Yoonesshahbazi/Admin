@@ -33,6 +33,7 @@ describe('AdminVoiceBlog form', () => {
     expect(src).toContain("folder=\"voice\"");
     expect(src).toContain("folder=\"blog\"");
     expect(src).toContain('ZIP');
+    expect(src).toContain('۲۰۰ مگابایت');
     expect(layoutSrc).toContain("to: '/voice-blog'");
     expect(layoutSrc).toContain('بلاگ وویس');
   });
