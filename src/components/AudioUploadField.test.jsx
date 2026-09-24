@@ -12,7 +12,10 @@ const src = readFileSync(
 describe('AudioUploadField confirmation', () => {
   it('uploads to the voice folder and flashes failures', () => {
     expect(src).toContain("folder = 'voice'");
-    expect(src).toContain('uploadMedia');
+    expect(src).toContain('uploadVoice');
+    expect(src).toContain('onProgress');
+    expect(src).toContain('progressbar');
+    expect(src).toContain("flash('آپلود وویس شروع شد.', 'pending')");
     expect(src).toContain("flash(msg, 'error')");
     expect(src).toContain('آپلود وویس ناموفق بود');
     expect(src).toContain('انتخاب وویس یا ZIP از لپ‌تاپ');

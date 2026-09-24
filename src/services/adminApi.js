@@ -1,4 +1,6 @@
-import { get, post, postForm, put, patch, del, setToken } from './http';
+import { get, post, postForm, postFormWithProgress, put, patch, del, setToken } from './http';
+
+export const VOICE_CHUNK_BYTES = 3 * 1024 * 1024;
 
 export const adminApi = {
   login(username, password) {
@@ -34,11 +36,49 @@ export const adminApi = {
   },
 
   /** Upload image or voice from laptop → returns { url, path, folder, name } */
-  uploadMedia(file, folder = 'covers') {
+  uploadMedia(file, folder = 'covers', { onProgress } = {}) {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('folder', folder);
+    if (typeof onProgress === 'function') {
+      return postFormWithProgress('/manage/media/upload/', fd, { onProgress });
+    }
     return postForm('/manage/media/upload/', fd);
+  },
+
+  /** Voice/ZIP: small files one-shot; large files as 3MB chunks past the Vercel cap. */
+  async uploadVoice(file, folder = 'voice', { onProgress } = {}) {
+    const report = (pct) => {
+      if (typeof onProgress === 'function') onProgress(Math.max(0, Math.min(100, Math.round(pct))));
+    };
+    if (!file || file.size <= VOICE_CHUNK_BYTES) {
+      return this.uploadMedia(file, folder, { onProgress });
+    }
+    const init = await post('/manage/media/upload/init/', {
+      folder,
+      name: file.name,
+      size: file.size,
+      contentType: file.type || '',
+    });
+    const chunkSize = Number(init.chunkSize || VOICE_CHUNK_BYTES);
+    const total = Math.max(1, Math.ceil(file.size / chunkSize));
+    for (let i = 0; i < total; i += 1) {
+      const blob = file.slice(i * chunkSize, Math.min(file.size, (i + 1) * chunkSize));
+      const fd = new FormData();
+      fd.append('uploadId', init.uploadId);
+      fd.append('index', String(i));
+      fd.append('file', blob, file.name);
+      await postFormWithProgress('/manage/media/upload/chunk/', fd, {
+        timeoutMs: 120000,
+        onProgress: (pct) => report(((i + pct / 100) / total) * 95),
+      });
+    }
+    report(96);
+    const result = await post('/manage/media/upload/complete/', {
+      uploadId: init.uploadId,
+    });
+    report(100);
+    return result;
   },
 
   // Games

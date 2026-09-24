@@ -1,4 +1,4 @@
-import { resolveApiBase } from './apiBase';
+import { isLocalDevHost, resolveApiBase } from './apiBase';
 
 const ENV_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -79,13 +79,21 @@ function jsonHeaders(extra = {}) {
   return { Accept: 'application/json', ...extra };
 }
 
+export function networkErrorMessage(hostname = '') {
+  const host =
+    hostname ||
+    (typeof window !== 'undefined' ? window.location.hostname : '');
+  if (isLocalDevHost(host)) {
+    return 'ارتباط با API برقرار نشد. فقط http://127.0.0.1:5174 را باز کن و بکند لوکال را روشن نگه دار.';
+  }
+  return 'ارتباط با API برقرار نشد. فایل بزرگ ممکن است وسط راه قطع شود؛ دوباره امتحان کن.';
+}
+
 async function doFetch(url, options) {
   try {
     return await fetch(url, options);
   } catch {
-    throw new Error(
-      'ارتباط با API برقرار نشد. فقط http://127.0.0.1:5174 را باز کن و بکند لوکال را روشن نگه دار.',
-    );
+    throw new Error(networkErrorMessage());
   }
 }
 
@@ -115,6 +123,34 @@ export async function postForm(path, formData) {
     credentials: 'include',
   });
   return parseResponse(res);
+}
+
+/** Same as postForm, but reports upload percent (fetch has no upload progress). */
+export function postFormWithProgress(path, formData, { onProgress, timeoutMs = 360000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', buildUrl(path));
+    xhr.withCredentials = true;
+    xhr.timeout = timeoutMs;
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable || typeof onProgress !== 'function') return;
+      onProgress(Math.round((event.loaded / event.total) * 100));
+    };
+    xhr.onload = () => {
+      const res = {
+        ok: xhr.status >= 200 && xhr.status < 300,
+        status: xhr.status,
+        statusText: xhr.statusText || '',
+        text: () => Promise.resolve(xhr.responseText || ''),
+      };
+      parseResponse(res).then(resolve).catch(reject);
+    };
+    xhr.onerror = () => reject(new Error(networkErrorMessage()));
+    xhr.ontimeout = () =>
+      reject(new Error('آپلود طولانی شد و قطع شد. دوباره امتحان کن.'));
+    xhr.send(formData);
+  });
 }
 
 export async function put(path, body) {
