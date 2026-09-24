@@ -33,7 +33,7 @@ export const adminApi = {
     return post('/manage/analytics/exclude-ip/', {});
   },
 
-  /** Upload image from laptop → returns { url, path, folder, name } */
+  /** Upload image or voice from laptop → returns { url, path, folder, name } */
   uploadMedia(file, folder = 'covers') {
     const fd = new FormData();
     fd.append('file', file);

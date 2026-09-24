@@ -31,6 +31,7 @@ describe('AdminLayout sidebar', () => {
     expect(foot).toBeTruthy();
     expect(screen.getByText('کراول بلاگ')).toBeTruthy();
     expect(screen.getByText('نویسنده دستی')).toBeTruthy();
+    expect(screen.getByText('بلاگ وویس')).toBeTruthy();
     expect(screen.getByText('بازدید سایت')).toBeTruthy();
     expect(screen.getByRole('button', { name: /خروج/ })).toBeTruthy();
   });

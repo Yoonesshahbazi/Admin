@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { to: '/sponsor-ads', label: 'تبلیغ اسپانسر', icon: 'star' },
   { to: '/trusted-sites', label: 'کراول بلاگ', icon: 'blog' },
   { to: '/blog-writer', label: 'نویسنده دستی', icon: 'blog' },
+  { to: '/voice-blog', label: 'بلاگ وویس', icon: 'blog' },
   { to: '/clicks', label: 'کلیک‌ها', icon: 'cursor' },
   { to: '/analytics', label: 'بازدید سایت', icon: 'dashboard' },
   { to: '/about', label: 'درباره ما / شفافیت', icon: 'about' },

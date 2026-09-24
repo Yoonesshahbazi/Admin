@@ -16,6 +16,7 @@ import AdminAbout from './pages/AdminAbout';
 import AdminSponsorAds from './pages/AdminSponsorAds';
 import AdminTrustedSites from './pages/AdminTrustedSites';
 import AdminBlogWriter from './pages/AdminBlogWriter.jsx';
+import AdminVoiceBlog from './pages/AdminVoiceBlog.jsx';
 import AdminTelegramGames from './pages/AdminTelegramGames';
 import './index.css';
 import './admin.css';
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="sponsor-ads" element={<AdminSponsorAds />} />
             <Route path="trusted-sites" element={<AdminTrustedSites />} />
             <Route path="blog-writer" element={<AdminBlogWriter />} />
+            <Route path="voice-blog" element={<AdminVoiceBlog />} />
             <Route path="telegram-games" element={<AdminTelegramGames />} />
             <Route path="clicks" element={<AdminClicks />} />
             <Route path="analytics" element={<AdminAnalytics />} />
