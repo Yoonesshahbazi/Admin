@@ -2,9 +2,10 @@ import { useRef, useState } from 'react';
 import { adminApi } from '../services/adminApi';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { mediaUrl } from '../utils/media';
+import { splitVoiceUrls } from '../pages/voiceBlogForm';
 
 const AUDIO_ACCEPT =
-  'audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/opus,audio/wav,audio/webm,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.webm';
+  'audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/opus,audio/wav,audio/webm,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.webm,.zip,application/zip';
 
 export default function AudioUploadField({
   label,
@@ -27,7 +28,8 @@ export default function AudioUploadField({
     setError('');
     try {
       const res = await adminApi.uploadMedia(file, folder);
-      const next = res.path || res.url || '';
+      const paths = Array.isArray(res.paths) ? res.paths.filter(Boolean) : [];
+      const next = paths.length ? paths.join('\n') : res.path || res.url || '';
       if (!next) throw new Error('آپلود بدون آدرس برگشت');
       onChange(next);
       if (typeof onUploaded === 'function') onUploaded(next);
@@ -51,7 +53,7 @@ export default function AudioUploadField({
             disabled={uploading}
             onClick={() => inputRef.current?.click()}
           >
-            {uploading ? 'در حال آپلود…' : 'انتخاب وویس از لپ‌تاپ'}
+            {uploading ? 'در حال آپلود…' : 'انتخاب وویس یا ZIP از لپ‌تاپ'}
           </button>
           {value ? (
             <button
@@ -78,16 +80,17 @@ export default function AudioUploadField({
           dir="ltr"
         />
         {error ? <p className="admin-upload-error">{error}</p> : null}
-        {value ? (
+        {splitVoiceUrls(value).map((src) => (
           <audio
+            key={src}
             className="admin-voice-preview"
             controls
             preload="metadata"
-            src={mediaUrl(value)}
+            src={mediaUrl(src)}
           >
             مرورگر پخش صدا را پشتیبانی نمی‌کند.
           </audio>
-        ) : null}
+        ))}
       </div>
     </div>
   );

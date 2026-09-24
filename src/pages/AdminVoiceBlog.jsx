@@ -8,6 +8,7 @@ import ImageUploadField from '../components/ImageUploadField';
 import AudioUploadField from '../components/AudioUploadField';
 import {
   EMPTY_VOICE_DRAFT,
+  splitVoiceUrls,
   voiceCoverRequired,
   voicePostToDraft,
   voicePublishPayload,
@@ -147,9 +148,10 @@ export default function AdminVoiceBlog() {
             ذخیره می‌شود.
           </p>
           <MoreInfo>
-            فرمت‌های مجاز: MP3، M4A، AAC، OGG، WAV، WEBM — حداکثر ۲۵ مگابایت. بعد از
-            ثبت، مطلب در صفحهٔ بلاگ سایت دیده می‌شود و پلیر صدا روی همان صفحه پخش
-            می‌شود.
+            فرمت‌های مجاز: MP3، M4A، AAC، OGG، WAV، WEBM یا یک ZIP از همین‌ها —
+            حداکثر ۲۵ مگابایت. از ZIP فقط فایل‌های صوتی استخراج می‌شود (تا ۲۰
+            فایل). بعد از ثبت، مطلب در صفحهٔ بلاگ سایت دیده می‌شود و پلیر صدا روی
+            همان صفحه پخش می‌شود.
           </MoreInfo>
         </div>
       </div>
@@ -232,7 +234,13 @@ export default function AdminVoiceBlog() {
                 label="فایل وویس"
                 value={draft.voiceUrl}
                 onChange={(v) => setDraft((d) => ({ ...d, voiceUrl: v }))}
-                onUploaded={() => flash('وویس آپلود شد.', 'success')}
+                onUploaded={(next) => {
+                  const n = splitVoiceUrls(next).length;
+                  flash(
+                    n > 1 ? `${n} فایل از ZIP استخراج شد.` : 'وویس آپلود شد.',
+                    'success',
+                  );
+                }}
                 folder="voice"
               />
               <label className="admin-field">

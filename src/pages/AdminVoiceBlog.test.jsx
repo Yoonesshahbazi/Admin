@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  splitVoiceUrls,
   voiceCoverRequired,
   voicePostToDraft,
   voicePublishPayload,
@@ -31,6 +32,7 @@ describe('AdminVoiceBlog form', () => {
     expect(src).toContain('has_voice');
     expect(src).toContain("folder=\"voice\"");
     expect(src).toContain("folder=\"blog\"");
+    expect(src).toContain('ZIP');
     expect(layoutSrc).toContain("to: '/voice-blog'");
     expect(layoutSrc).toContain('بلاگ وویس');
   });
@@ -63,5 +65,13 @@ describe('AdminVoiceBlog form', () => {
       isPublished: true,
     });
     expect(voicePublishPayload(draft, true).voiceUrl).toBe('/media/voice/note.mp3');
+  });
+
+  it('splits newline-joined zip voice paths', () => {
+    expect(splitVoiceUrls('/media/voice/a.mp3')).toEqual(['/media/voice/a.mp3']);
+    expect(
+      splitVoiceUrls('/media/voice/a.mp3\n/media/voice/b.m4a'),
+    ).toEqual(['/media/voice/a.mp3', '/media/voice/b.m4a']);
+    expect(splitVoiceUrls('')).toEqual([]);
   });
 });

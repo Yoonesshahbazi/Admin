@@ -15,6 +15,8 @@ describe('AudioUploadField confirmation', () => {
     expect(src).toContain('uploadMedia');
     expect(src).toContain("flash(msg, 'error')");
     expect(src).toContain('آپلود وویس ناموفق بود');
-    expect(src).toContain('انتخاب وویس از لپ‌تاپ');
+    expect(src).toContain('انتخاب وویس یا ZIP از لپ‌تاپ');
+    expect(src).toContain('.zip');
+    expect(src).toContain('res.paths');
   });
 });
