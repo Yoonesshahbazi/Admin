@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { isLocalDevHost } from '../services/apiBase';
+import { setToken } from '../services/http';
 
 export default function AdminLogin() {
   const { login, isAuthenticated, loading, flash } = useAdminAuth();
@@ -12,6 +13,13 @@ export default function AdminLogin() {
   const [busy, setBusy] = useState(false);
   const localDev =
     typeof window !== 'undefined' && isLocalDevHost(window.location.hostname);
+  const prodApiProxy =
+    import.meta.env.VITE_PROD_API_PROXY === true ||
+    import.meta.env.VITE_PROD_API_PROXY === 'true';
+
+  useEffect(() => {
+    setToken();
+  }, []);
 
   if (!loading && isAuthenticated) {
     return <Navigate to="/" replace />;
@@ -39,9 +47,15 @@ export default function AdminLogin() {
         <img src="/logo.png" alt="Coremega" className="admin-login-logo" />
         <h1>ورود ادمین</h1>
         <p className="muted">مدیریت بازی‌ها، فروشگاه‌ها و نظرات Coremega</p>
-        {localDev ? (
+        {localDev && prodApiProxy ? (
           <p className="muted">
-            لوکال: <code>devlocal</code> / <code>LocalTest99!</code>
+            این پنل به API زنده وصل است. با اکانت ادمین سایت وارد شو.
+            <br />
+            فقط <code>http://127.0.0.1:5174</code> را باز کن.
+          </p>
+        ) : localDev ? (
+          <p className="muted">
+            لوکال: <code>admin</code> / <code>Coremega@Admin1</code>
             <br />
             فقط <code>http://127.0.0.1:5174</code> را باز کن — نه آدرس Network.
           </p>

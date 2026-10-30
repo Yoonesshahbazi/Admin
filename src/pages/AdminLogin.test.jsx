@@ -20,8 +20,11 @@ describe('AdminLogin local hint', () => {
 
   it('shows documented local staff credentials on local hosts', () => {
     expect(src).toContain('isLocalDevHost');
-    expect(src).toContain('devlocal');
-    expect(src).toContain('LocalTest99!');
+    expect(src).toContain('admin');
+    expect(src).toContain('Coremega@Admin1');
     expect(src).toContain('http://127.0.0.1:5174');
+    expect(src).toContain('VITE_PROD_API_PROXY');
+    expect(src).toContain('اکانت ادمین');
+    expect(src).toContain('setToken');
   });
 });

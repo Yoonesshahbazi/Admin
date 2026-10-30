@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   splitVoiceUrls,
+  voiceTrackTitle,
   voiceCoverRequired,
   voicePostToDraft,
   voicePublishPayload,
@@ -34,6 +35,7 @@ describe('AdminVoiceBlog form', () => {
     expect(src).toContain("folder=\"blog\"");
     expect(src).toContain('ZIP');
     expect(src).toContain('۲۰۰ مگابایت');
+    expect(src).toContain('تا ۱۰۰');
     expect(layoutSrc).toContain("to: '/voice-blog'");
     expect(layoutSrc).toContain('بلاگ وویس');
   });
@@ -74,5 +76,8 @@ describe('AdminVoiceBlog form', () => {
       splitVoiceUrls('/media/voice/a.mp3\n/media/voice/b.m4a'),
     ).toEqual(['/media/voice/a.mp3', '/media/voice/b.m4a']);
     expect(splitVoiceUrls('')).toEqual([]);
+    expect(
+      voiceTrackTitle('/media/voice/Love-Is-A-Long-Road-a1b2c3d4e5.mp3'),
+    ).toBe('Love Is A Long Road');
   });
 });

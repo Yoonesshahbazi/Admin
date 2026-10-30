@@ -20,6 +20,10 @@ import {
   jobForStore,
   jobStoreId,
 } from '../utils/syncJobs';
+import {
+  deriveStoreCrawlFields,
+  normalizeHttpUrl,
+} from '../utils/storeCrawlFields';
 
 const EMPTY = {
   id: '',
@@ -30,7 +34,14 @@ const EMPTY = {
   instagramUrl: '',
   logo: '',
   referralParam: 'ref',
-  referralCode: 'coremega',
+  referralCode: 'COREMEGA',
+  affiliateEnabled: false,
+  showCodeOnSite: false,
+  userDiscountPercent: '0',
+  commissionPercent: '0',
+  holdDays: '14',
+  contractStatus: 'draft',
+  settlementNotes: '',
   postbackSecret: '',
   isActive: true,
   storeKind: 'online',
@@ -69,7 +80,18 @@ function toForm(store) {
     instagramUrl: store.instagramUrl || store.instagram_url || '',
     logo: store.logo || '',
     referralParam: store.referralParam || 'ref',
-    referralCode: store.referralCode || 'coremega',
+    referralCode: store.referralCode || 'COREMEGA',
+    affiliateEnabled: Boolean(store.affiliateEnabled ?? store.affiliate_enabled),
+    showCodeOnSite: Boolean(store.showCodeOnSite ?? store.show_code_on_site),
+    userDiscountPercent: String(
+      store.userDiscountPercent ?? store.user_discount_percent ?? '0',
+    ),
+    commissionPercent: String(
+      store.commissionPercent ?? store.commission_percent ?? '0',
+    ),
+    holdDays: String(store.holdDays ?? store.hold_days ?? '14'),
+    contractStatus: store.contractStatus || store.contract_status || 'draft',
+    settlementNotes: store.settlementNotes || store.settlement_notes || '',
     postbackSecret: store.postbackSecret || '',
     isActive: store.isActive !== false,
     storeKind: store.storeKind || 'online',
@@ -592,6 +614,7 @@ function ActiveStoresTab() {
   const [form, setForm] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [agreementBusy, setAgreementBusy] = useState(false);
   const [activeJobs, setActiveJobs] = useState([]);
   const [replaceDialog, setReplaceDialog] = useState(null);
   const [replaceBusy, setReplaceBusy] = useState(false);
@@ -686,7 +709,31 @@ function ActiveStoresTab() {
     setForm(toForm(store));
   };
 
-  const closeForm = () => setForm(null);
+  const closeForm = () => {
+    if (busy) return;
+    setForm(null);
+  };
+
+  const downloadAffiliateAgreement = async () => {
+    if (!editingId || agreementBusy) return;
+    setAgreementBusy(true);
+    try {
+      const data = await adminApi.getAffiliateAgreement(editingId);
+      const md = data?.markdown || '';
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `affiliate-${editingId}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      flash('پیش‌نویس قرارداد دانلود شد.', 'success');
+    } catch (err) {
+      flash(err.message || 'دانلود قرارداد ناموفق بود.', 'error');
+    } finally {
+      setAgreementBusy(false);
+    }
+  };
 
   const onSave = async (e) => {
     e.preventDefault();
@@ -694,41 +741,68 @@ function ActiveStoresTab() {
     setError('');
     setSuccess('');
     try {
+      const name = form.name.trim() || form.nameFa.trim();
+      const nameFa = form.nameFa.trim() || form.name.trim();
+      if (!name || !nameFa) {
+        throw new Error('نام انگلیسی و فارسی الزامی است.');
+      }
+      if (!editingId && !(form.id || '').trim()) {
+        throw new Error('شناسه (slug) الزامی است.');
+      }
+      const storeKind = form.storeKind || 'online';
+      const storeId = (editingId || form.id || '').trim();
+      const crawl = deriveStoreCrawlFields({
+        storeId,
+        storeKind,
+        url: form.url,
+      });
       const payload = {
-        name: form.name.trim(),
-        nameFa: form.nameFa.trim(),
-        url: form.url.trim(),
-        telegramUrl: (form.telegramUrl || '').trim(),
-        instagramUrl: (form.instagramUrl || '').trim(),
+        name,
+        nameFa,
+        url: crawl.url,
+        telegramUrl: normalizeHttpUrl(form.telegramUrl || ''),
+        instagramUrl: normalizeHttpUrl(form.instagramUrl || ''),
         logo: (form.logo || '').trim(),
         isActive: form.isActive,
-        storeKind: form.storeKind || 'online',
+        storeKind,
         deliveryDays: form.deliveryDays
           ? Number(form.deliveryDays)
           : null,
         address: (form.address || '').trim(),
-        crawlerEnabled: form.crawlerEnabled,
-        crawlerKey: (form.crawlerKey || form.id || '').trim(),
-        apiBaseUrl: form.apiBaseUrl.trim(),
-        originUrl: form.originUrl.trim(),
+        crawlerEnabled:
+          storeKind === 'physical' ? false : form.crawlerEnabled,
+        crawlerKey: crawl.crawlerKey,
+        apiBaseUrl: normalizeHttpUrl(form.apiBaseUrl || ''),
+        originUrl: crawl.originUrl,
       };
-      if ((form.storeKind || 'online') === 'physical') {
+      if (storeKind === 'physical') {
         if (!(form.url || '').trim()) {
           throw new Error('برای فروشگاه حضوریِ سایت‌دار، آدرس سایت الزامی است.');
         }
         if (!(form.address || '').trim()) {
           throw new Error('آدرس حضوری الزامی است.');
         }
-        payload.crawlerEnabled = false;
-        payload.crawlerKey = '';
-        payload.referralParam = (form.referralParam || 'ref').trim();
-        payload.referralCode = (form.referralCode || 'coremega').trim();
-        payload.postbackSecret = (form.postbackSecret || '').trim();
         // Telegram crawl channel is managed in «فروشگاه حضوری تلگرام» menu.
-      } else {
-        payload.referralParam = (form.referralParam || 'ref').trim();
-        payload.referralCode = (form.referralCode || '').trim();
-        payload.postbackSecret = (form.postbackSecret || '').trim();
+      }
+      const contractStatus = form.contractStatus || 'draft';
+      const affiliateOn = contractStatus === 'active';
+      payload.referralParam = (form.referralParam || 'ref').trim() || 'ref';
+      payload.referralCode = (form.referralCode || '').trim();
+      payload.postbackSecret = (form.postbackSecret || '').trim();
+      payload.contractStatus = contractStatus;
+      payload.affiliateEnabled = affiliateOn;
+      payload.showCodeOnSite = affiliateOn && Boolean(form.showCodeOnSite);
+      const discount = Number(form.userDiscountPercent);
+      const commission = Number(form.commissionPercent);
+      payload.userDiscountPercent =
+        affiliateOn && form.showCodeOnSite && Number.isFinite(discount) ? discount : 0;
+      payload.commissionPercent =
+        affiliateOn && Number.isFinite(commission) ? commission : 0;
+      // hold / settlement: مدل نگه می‌دارد؛ در فرم ساده نمی‌گیریم
+      payload.holdDays = Number(form.holdDays) > 0 ? Number(form.holdDays) : 14;
+      payload.settlementNotes = (form.settlementNotes || '').trim();
+      if ((form.storeKind || 'online') === 'online' && !payload.url) {
+        throw new Error('برای فروشگاه آنلاین، آدرس سایت الزامی است (مثلاً https://shop.ir).');
       }
       if (editingId) {
         await adminApi.updateStore(editingId, payload);
@@ -740,7 +814,9 @@ function ActiveStoresTab() {
       closeForm();
       await load();
     } catch (err) {
-      setError(err.message || 'ذخیره ناموفق بود');
+      const msg = err.message || 'ذخیره ناموفق بود';
+      setError(msg);
+      flash(msg, 'error');
     } finally {
       setBusy(false);
     }
@@ -1122,11 +1198,20 @@ function ActiveStoresTab() {
       ) : null}
 
       {form && (
-        <ModalSheet onClose={closeForm}>
-          <form className="admin-modal" onSubmit={onSave}>
+        <ModalSheet onClose={busy ? () => {} : closeForm}>
+          <form
+            className={`admin-modal${busy ? ' is-saving' : ''}`}
+            onSubmit={onSave}
+            aria-busy={busy ? 'true' : undefined}
+          >
+            {busy ? (
+              <div className="admin-modal-loading" role="status">
+                در حال ذخیره…
+              </div>
+            ) : null}
             <div className="admin-modal-head">
               <h3>{editingId ? 'ویرایش فروشگاه' : 'فروشگاه جدید'}</h3>
-              <ModalCloseButton onClick={closeForm} />
+              <ModalCloseButton onClick={closeForm} disabled={busy} />
             </div>
 
             <div className="admin-form-grid">
@@ -1190,10 +1275,13 @@ function ActiveStoresTab() {
                 <input
                   value={form.url}
                   onChange={(e) => setField('url', e.target.value)}
-                  placeholder="https://coremega.ir"
+                  placeholder="https://shop.example.com"
                   dir="ltr"
-                  required={form.storeKind === 'physical'}
+                  required
                 />
+                <span className="muted small">
+                  با http/https وارد کن؛ اگر فقط دامنه بنویسی خودکار https اضافه می‌شود.
+                </span>
               </label>
               {form.storeKind === 'physical' ? (
                 <>
@@ -1259,40 +1347,95 @@ function ActiveStoresTab() {
                 placeholder="/stores/….png یا https://…"
                 previewClassName="admin-thumb"
               />
-              <label className="admin-field">
-                <span>پارامتر رفرال</span>
-                <input
-                  value={form.referralParam}
-                  onChange={(e) => setField('referralParam', e.target.value)}
-                  placeholder="ref"
-                />
-              </label>
-              <label className="admin-field">
-                <span>کد رفرال</span>
-                <input
-                  value={form.referralCode}
-                  onChange={(e) => setField('referralCode', e.target.value)}
-                  placeholder="coremega"
-                />
-              </label>
-              {form.storeKind === 'physical' ? (
-                <p className="muted small admin-field full">
-                  رفرال روی لینک خروجی کورمگا (سایت یا تلگرام) به‌صورت
-                  <code> ?ref=… </code>
-                  اضافه می‌شود. ترک کلیک در خود کورمگا ثبت می‌شود؛ تلگرام معمولاً
-                  این پارامتر را برای کانال‌ها نادیده می‌گیرد.
-                </p>
-              ) : (
-                <label className="admin-field full">
-                  <span>رمز پست‌بک تبدیل (اختیاری)</span>
-                  <input
-                    value={form.postbackSecret}
-                    onChange={(e) => setField('postbackSecret', e.target.value)}
-                    placeholder="اگر پر باشد، شریک باید همین secret را بفرستد"
-                    dir="ltr"
+              <fieldset className="admin-field full admin-affiliate-box">
+                <legend>همکار / ریفرال</legend>
+                <label className="admin-field">
+                  <span>وضعیت</span>
+                  <Select
+                    value={form.contractStatus || 'draft'}
+                    onChange={(e) => {
+                      const status = e.target.value;
+                      setForm((f) => ({
+                        ...f,
+                        contractStatus: status,
+                        // یک کنترل کافی است؛ enabled از وضعیت active می‌آید
+                        affiliateEnabled: status === 'active',
+                      }));
+                    }}
+                    options={[
+                      { value: 'draft', label: 'خاموش' },
+                      { value: 'active', label: 'فعال' },
+                      { value: 'paused', label: 'متوقف' },
+                    ]}
                   />
                 </label>
-              )}
+                <label className="admin-field">
+                  <span>کد رفرال</span>
+                  <input
+                    value={form.referralCode}
+                    onChange={(e) => setField('referralCode', e.target.value)}
+                    placeholder="مثلاً COREMEGA"
+                    dir="ltr"
+                    disabled={(form.contractStatus || 'draft') !== 'active'}
+                  />
+                </label>
+                <label className="admin-check">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.showCodeOnSite)}
+                    onChange={(e) => setField('showCodeOnSite', e.target.checked)}
+                    disabled={(form.contractStatus || 'draft') !== 'active'}
+                  />
+                  نمایش کد روی سایت به کاربر
+                </label>
+                {form.showCodeOnSite && (form.contractStatus || 'draft') === 'active' ? (
+                  <label className="admin-field">
+                    <span>تخفیف کاربر ٪</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="1"
+                      value={form.userDiscountPercent}
+                      onChange={(e) => setField('userDiscountPercent', e.target.value)}
+                      placeholder="مثلاً ۵"
+                      dir="ltr"
+                    />
+                  </label>
+                ) : null}
+                {(form.contractStatus || 'draft') === 'active' ? (
+                  <label className="admin-field">
+                    <span>کمیسیون کورمگا ٪</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="1"
+                      value={form.commissionPercent}
+                      onChange={(e) => setField('commissionPercent', e.target.value)}
+                      placeholder="مثلاً ۸"
+                      dir="ltr"
+                    />
+                  </label>
+                ) : null}
+                {editingId ? (
+                  <div className="admin-field full">
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      disabled={agreementBusy || busy}
+                      onClick={downloadAffiliateAgreement}
+                    >
+                      {agreementBusy ? 'در حال آماده‌سازی قرارداد…' : 'دانلود پیش‌نویس قرارداد'}
+                    </button>
+                  </div>
+                ) : null}
+                <p className="muted small admin-field full">
+                  وقتی وضعیت «فعال» باشد، لینک با پارامتر رفرال و همین کد می‌رود.
+                  اگر «نمایش کد» روشن باشد همان کد روی کارت آفر سایت دیده می‌شود.
+                  hold تسویه ۱۴ روز.
+                </p>
+              </fieldset>
               <label className="admin-check">
                 <input
                   type="checkbox"
@@ -1308,49 +1451,28 @@ function ActiveStoresTab() {
                   کنید.
                 </MoreInfo>
               ) : (
-                <>
-                  <label className="admin-check">
-                    <input
-                      type="checkbox"
-                      checked={form.crawlerEnabled}
-                      onChange={(e) => setField('crawlerEnabled', e.target.checked)}
-                    />
-                    عضویت در کراولر / کرون (بازی و ظرفیت‌ها) — فقط فروشگاه آنلاین
-                  </label>
-                  <label className="admin-field">
-                    <span>کلید کراولر</span>
-                    <input
-                      value={form.crawlerKey}
-                      onChange={(e) => setField('crawlerKey', e.target.value)}
-                      placeholder="خالی = همان شناسه فروشگاه"
-                    />
-                  </label>
-                  <label className="admin-field">
-                    <span>Origin فروشگاه</span>
-                    <input
-                      value={form.originUrl}
-                      onChange={(e) => setField('originUrl', e.target.value)}
-                      placeholder="https://coremega.ir"
-                    />
-                  </label>
-                  <label className="admin-field full">
-                    <span>API جستجو (اختیاری)</span>
-                    <input
-                      value={form.apiBaseUrl}
-                      onChange={(e) => setField('apiBaseUrl', e.target.value)}
-                      placeholder="https://…/wp-json/wp/v2/product"
-                    />
-                  </label>
-                </>
+                <label className="admin-check">
+                  <input
+                    type="checkbox"
+                    checked={form.crawlerEnabled}
+                    onChange={(e) => setField('crawlerEnabled', e.target.checked)}
+                  />
+                  عضویت در کراولر / کرون (بازی و ظرفیت‌ها)
+                </label>
               )}
             </div>
 
             <div className="admin-modal-actions">
-              <button type="button" className="btn-ghost" onClick={closeForm}>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={closeForm}
+                disabled={busy}
+              >
                 انصراف
               </button>
               <button type="submit" className="btn-accent" disabled={busy}>
-                {busy ? 'ذخیره...' : 'ذخیره'}
+                {busy ? 'در حال ذخیره…' : 'ذخیره'}
               </button>
             </div>
           </form>

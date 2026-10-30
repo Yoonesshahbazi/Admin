@@ -21,5 +21,7 @@ describe('AudioUploadField confirmation', () => {
     expect(src).toContain('انتخاب وویس یا ZIP از لپ‌تاپ');
     expect(src).toContain('.zip');
     expect(src).toContain('res.paths');
+    expect(src).toContain('voiceTrackTitle');
+    expect(src).toContain('admin-voice-track-name');
   });
 });

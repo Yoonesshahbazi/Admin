@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { adminApi } from '../services/adminApi';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { mediaUrl } from '../utils/media';
-import { splitVoiceUrls } from '../pages/voiceBlogForm';
+import { splitVoiceUrls, voiceTrackTitle } from '../pages/voiceBlogForm';
 
 const AUDIO_ACCEPT =
   'audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/opus,audio/wav,audio/webm,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.webm,.zip,application/zip';
@@ -122,15 +122,17 @@ export default function AudioUploadField({
         />
         {error ? <p className="admin-upload-error">{error}</p> : null}
         {splitVoiceUrls(value).map((src) => (
-          <audio
-            key={src}
-            className="admin-voice-preview"
-            controls
-            preload="metadata"
-            src={mediaUrl(src)}
-          >
-            مرورگر پخش صدا را پشتیبانی نمی‌کند.
-          </audio>
+          <div className="admin-voice-track" key={src}>
+            <p className="admin-voice-track-name">{voiceTrackTitle(src)}</p>
+            <audio
+              className="admin-voice-preview"
+              controls
+              preload="metadata"
+              src={mediaUrl(src)}
+            >
+              مرورگر پخش صدا را پشتیبانی نمی‌کند.
+            </audio>
+          </div>
         ))}
       </div>
     </div>

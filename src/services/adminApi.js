@@ -114,6 +114,9 @@ export const adminApi = {
   deleteStore(id) {
     return del(`/manage/stores/${id}/`);
   },
+  getAffiliateAgreement(id, params) {
+    return get(`/manage/stores/${id}/affiliate-agreement/`, params);
+  },
 
   // Partnership requests
   listPartnerships(params) {

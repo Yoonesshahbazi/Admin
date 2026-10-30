@@ -1,14 +1,52 @@
+import dns from 'node:dns'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import svgr from 'vite-plugin-svgr'
 
+dns.setDefaultResultOrder('ipv4first')
+
+const PROD_ORIGIN = 'https://coremega.ir'
+const useLiveApi = process.env.LOCAL_API === '0'
+
+function rewriteProdCookiesForLocalhost(cookie) {
+  return String(cookie)
+    .replace(/;\s*Secure/gi, '')
+    .replace(/;\s*Domain=[^;]*/gi, '');
+}
+
+function stripClientAuthorization(proxyReq) {
+  proxyReq.removeHeader('authorization');
+  proxyReq.removeHeader('Authorization');
+}
+
+/** Strip before Vite copies headers onto the upstream request. */
+function stripIncomingApiAuth() {
+  return {
+    name: 'strip-incoming-api-auth',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (String(req.url || '').startsWith('/api')) {
+          delete req.headers.authorization;
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    stripIncomingApiAuth(),
     react(),
     svgr({
       include: '**/*.svg?react',
     }),
   ],
+  define: {
+    'import.meta.env.VITE_PROD_API_PROXY': JSON.stringify(
+      useLiveApi ? 'true' : 'false',
+    ),
+  },
   test: {
     globals: true,
     environment: 'jsdom',
@@ -31,13 +69,25 @@ export default defineConfig({
       '/api': {
         target:
           process.env.DEV_API_TARGET ||
-          (process.env.LOCAL_API === '0'
-            ? 'https://coremega-api-staging-4929ecf2dd-coremega-api.apps.ir-central1.arvancaas.ir'
-            : 'http://127.0.0.1:8000'),
+          (useLiveApi ? PROD_ORIGIN : 'http://127.0.0.1:8000'),
         changeOrigin: true,
+        configure(proxy) {
+          proxy.on('proxyReq', (proxyReq) => {
+            stripClientAuthorization(proxyReq);
+          });
+          proxy.on('proxyRes', (proxyRes) => {
+            const cookies = proxyRes.headers['set-cookie'];
+            if (!Array.isArray(cookies) || !cookies.length) return;
+            proxyRes.headers['set-cookie'] = cookies.map(
+              rewriteProdCookiesForLocalhost,
+            );
+          });
+        },
       },
       '/media': {
-        target: 'https://coremega-media-staging.s3.ir-thr-at1.arvanstorage.ir',
+        target: useLiveApi
+          ? PROD_ORIGIN
+          : 'https://coremega-media-staging.s3.ir-thr-at1.arvanstorage.ir',
         changeOrigin: true,
       },
     },
