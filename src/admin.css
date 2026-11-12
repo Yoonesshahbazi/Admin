@@ -489,6 +489,101 @@
   font-size: 0.85rem;
 }
 
+.admin-engagement {
+  margin-bottom: 0.4rem;
+}
+
+.admin-engagement h3 {
+  margin: 0;
+}
+
+.admin-stat-hint {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.admin-engagement-plot {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.35rem 0.15rem;
+}
+
+.admin-engagement-chart {
+  width: 100%;
+  height: 190px;
+  display: block;
+}
+
+.admin-engagement-chart .line-dau,
+.admin-engagement-chart .line-wau,
+.admin-engagement-chart .line-mau,
+.admin-engagement-chart .line-base {
+  fill: none;
+}
+
+.admin-engagement-chart .line-dau {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+
+.admin-engagement-chart .line-wau {
+  stroke: #d7dde6;
+  stroke-width: 1.8;
+}
+
+.admin-engagement-chart .line-mau {
+  stroke: #7d8490;
+  stroke-width: 1.8;
+  stroke-dasharray: 5 4;
+}
+
+.admin-engagement-chart .line-base {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+}
+
+.admin-engagement-axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.75rem;
+  padding: 0 0.35rem 0.35rem;
+}
+
+.admin-engagement-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.admin-engagement-legend i {
+  display: inline-block;
+  width: 1.15rem;
+  margin-left: 0.4rem;
+  vertical-align: middle;
+  border-top: 2px solid;
+}
+
+.admin-engagement-legend .dau {
+  border-top-color: var(--accent);
+}
+
+.admin-engagement-legend .wau {
+  border-top-color: #d7dde6;
+}
+
+.admin-engagement-legend .mau {
+  border-top-color: #7d8490;
+  border-top-style: dashed;
+}
+
 .admin-quick h3 {
   margin: 0 0 0.75rem;
   font-size: 1rem;

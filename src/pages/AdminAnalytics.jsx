@@ -30,6 +30,150 @@ function deviceLabel(device) {
   return device || '—';
 }
 
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+function faNum(value, digits = 0) {
+  if (value == null || value === '') return '—';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  return n
+    .toFixed(digits)
+    .replace(/\d/g, (digit) => FA_DIGITS[digit]);
+}
+
+function faDay(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(`${iso}T12:00:00`).toLocaleDateString('fa-IR', {
+      month: 'short',
+      day: 'numeric',
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function EngagementChart({ series }) {
+  const width = 640;
+  const height = 168;
+  const pad = { l: 8, r: 8, t: 14, b: 10 };
+  const innerW = width - pad.l - pad.r;
+  const innerH = height - pad.t - pad.b;
+  const max = Math.max(
+    1,
+    ...series.map((point) => Math.max(point.dau || 0, point.wau || 0, point.mau || 0)),
+  );
+  const x = (index) =>
+    pad.l + (series.length <= 1 ? innerW / 2 : (index / (series.length - 1)) * innerW);
+  const y = (value) => pad.t + innerH - (value / max) * innerH;
+  const path = (key) =>
+    series
+      .map((point, index) => {
+        const cmd = index === 0 ? 'M' : 'L';
+        return `${cmd}${x(index).toFixed(1)} ${y(Number(point[key]) || 0).toFixed(1)}`;
+      })
+      .join(' ');
+
+  return (
+    <div className="admin-engagement-plot">
+      <svg
+        className="admin-engagement-chart"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label="روند کاربر فعال ۳۰ روز"
+      >
+        <line className="line-base" x1={pad.l} y1={y(0)} x2={width - pad.r} y2={y(0)} />
+        <path className="line-mau" d={path('mau')} />
+        <path className="line-wau" d={path('wau')} />
+        <path className="line-dau" d={path('dau')} />
+      </svg>
+      <div className="admin-engagement-axis">
+        <span>{faDay(series[0]?.date)}</span>
+        <span>{faDay(series[series.length - 1]?.date)}</span>
+      </div>
+    </div>
+  );
+}
+
+function EngagementPanel({ engagement }) {
+  const series = Array.isArray(engagement?.series) ? engagement.series : [];
+  const hasActivity = series.some((point) => point.dau || point.wau || point.mau);
+  const cards = [
+    {
+      key: 'dau',
+      label: 'امروز',
+      hint: 'یک نفر در روز یک‌بار حساب می‌شود',
+      digits: 0,
+    },
+    {
+      key: 'wau',
+      label: '۷ روز',
+      hint: 'یک نفر در این هفته',
+      digits: 0,
+    },
+    {
+      key: 'mau',
+      label: '۳۰ روز',
+      hint: 'یک نفر در این ماه',
+      digits: 0,
+    },
+    {
+      key: 'averageActivity',
+      label: 'میانگین فعالیت',
+      hint: 'کلیک ورود برای هر کاربر فعال در ۳۰ روز',
+      digits: 1,
+    },
+  ];
+
+  return (
+    <section className="admin-click-panel admin-engagement" role="region" aria-label="کاربر فعال">
+      <div>
+        <h3>کاربر فعال — ورود واقعی به فروشگاه</h3>
+        <p className="muted admin-panel-lead">
+          فقط کلیک ورود به فروشگاه؛ بازدید صفحه داخل این عدد نیست.
+        </p>
+      </div>
+      <div className="admin-stats">
+        {cards.map((card) => {
+          const raw = engagement?.[card.key];
+          const value = card.key === 'averageActivity' ? raw : raw ?? 0;
+          return (
+            <div key={card.key} className="admin-stat-card">
+              <span className="admin-stat-value">{faNum(value, card.digits)}</span>
+              <span className="admin-stat-label">{card.label}</span>
+              <span className="admin-stat-hint">{card.hint}</span>
+            </div>
+          );
+        })}
+      </div>
+      {hasActivity ? (
+        <>
+          <EngagementChart series={series} />
+          <ul className="admin-engagement-legend">
+            <li>
+              <i className="dau" /> امروز
+            </li>
+            <li>
+              <i className="wau" /> ۷ روز
+            </li>
+            <li>
+              <i className="mau" /> ۳۰ روز
+            </li>
+          </ul>
+          <p className="muted admin-panel-lead">
+            خط پر همان روز است، خط روشن ۷ روز، خط نقطه‌چین ۳۰ روز. عدد بزرگ‌تر جمع روزها نیست.
+          </p>
+        </>
+      ) : (
+        <p className="muted admin-panel-lead">
+          از اولین ورود به فروشگاه بعد از این تغییر، نمودار پر می‌شود. کلیک‌های قبلی شناسه
+          مرورگر ندارند.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function AdminAnalytics() {
   const { flash } = useAdminAuth();
   const [days, setDays] = useState(30);
@@ -114,6 +258,7 @@ export default function AdminAnalytics() {
 
       {!loading && data ? (
         <>
+          <EngagementPanel engagement={data.engagement} />
           <SegmentedTabs
             ariaLabel="منبع بازدید"
             value={segment}
