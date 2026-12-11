@@ -287,6 +287,25 @@ export const adminApi = {
     return post('/manage/blog-writer/publish/', payload || {});
   },
 
+  listSupportCategories() {
+    return get('/manage/support/categories/');
+  },
+  listSupportTickets(params) {
+    return get('/manage/support/tickets/', params);
+  },
+  getSupportTicket(id) {
+    return get(`/manage/support/tickets/${id}/`);
+  },
+  replySupportTicket(id, formData) {
+    return postForm(`/manage/support/tickets/${id}/reply/`, formData);
+  },
+  closeSupportTicket(id) {
+    return post(`/manage/support/tickets/${id}/close/`, {});
+  },
+  createSupportTicket(formData) {
+    return postForm('/manage/support/tickets/', formData);
+  },
+
   // End-users (registered customers)
   listUsers(params) {
     return get('/manage/users/', params);

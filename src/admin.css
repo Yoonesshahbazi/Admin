@@ -2106,3 +2106,84 @@ td.admin-empty-cell {
   line-height: 1.45;
 }
 
+.admin-support {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.admin-support__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.admin-support__filters input[type='search'] {
+  min-width: min(100%, 18rem);
+  flex: 1;
+}
+.admin-support .btn-plain {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.admin-support-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0.6rem 0 1rem;
+  max-height: 46vh;
+  overflow: auto;
+}
+.admin-support-bubble {
+  padding: 0.7rem 0.8rem;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+.admin-support-bubble.is-staff {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-elevated));
+}
+.admin-support-bubble header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  margin-bottom: 0.25rem;
+}
+.admin-support-bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.admin-support-bubble img {
+  display: block;
+  max-width: 160px;
+  max-height: 110px;
+  border-radius: 8px;
+  margin-bottom: 0.25rem;
+}
+.admin-support-bubble ul {
+  list-style: none;
+  margin: 0.45rem 0 0;
+  padding: 0;
+}
+.admin-support-reply {
+  display: grid;
+  gap: 0.55rem;
+}
+.admin-support-reply textarea,
+.admin-support-reply input[type='search'],
+.admin-support-reply input[type='text'],
+.admin-support-reply input:not([type='file']) {
+  width: 100%;
+}
+.admin-support-users {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+

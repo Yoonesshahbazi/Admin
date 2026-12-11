@@ -28,6 +28,8 @@ import CloseLinear from '../assets/icons/close-circle-linear.svg?react';
 import CloseBold from '../assets/icons/close-circle-bold.svg?react';
 import CheckLinear from '../assets/icons/check-circle-linear.svg?react';
 import CheckBold from '../assets/icons/check-circle-bold.svg?react';
+import HeadsetLinear from '../assets/icons/headphones-round-linear.svg?react';
+import HeadsetBold from '../assets/icons/headphones-round-bold.svg?react';
 
 const ICONS = {
   home: { linear: HomeLinear, bold: HomeBold },
@@ -46,6 +48,7 @@ const ICONS = {
   blog: { linear: NotebookLinear, bold: NotebookBold },
   close: { linear: CloseLinear, bold: CloseBold },
   check: { linear: CheckLinear, bold: CheckBold },
+  headset: { linear: HeadsetLinear, bold: HeadsetBold },
 };
 
 /**

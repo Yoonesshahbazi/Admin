@@ -18,6 +18,7 @@ import AdminTrustedSites from './pages/AdminTrustedSites';
 import AdminBlogWriter from './pages/AdminBlogWriter.jsx';
 import AdminVoiceBlog from './pages/AdminVoiceBlog.jsx';
 import AdminTelegramGames from './pages/AdminTelegramGames';
+import AdminSupport from './pages/AdminSupport';
 import './index.css';
 import './admin.css';
 import './ui-kit.css';
@@ -58,6 +59,7 @@ export default function App() {
             <Route path="games" element={<AdminGames />} />
             <Route path="synced-games" element={<AdminSyncedGames />} />
             <Route path="users" element={<AdminUsers />} />
+            <Route path="support" element={<AdminSupport />} />
             <Route path="stores" element={<AdminStores />} />
             <Route path="sponsor-ads" element={<AdminSponsorAds />} />
             <Route path="trusted-sites" element={<AdminTrustedSites />} />

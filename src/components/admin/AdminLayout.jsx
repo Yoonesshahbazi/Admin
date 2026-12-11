@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { to: '/games', label: 'بازی‌ها', icon: 'games' },
   { to: '/synced-games', label: 'بازی‌های آپدیت‌شده', icon: 'sync' },
   { to: '/users', label: 'کاربران', icon: 'user' },
+  { to: '/support', label: 'پشتیبانی', icon: 'headset' },
   { to: '/stores', label: 'فروشگاه‌ها', icon: 'shop' },
   { to: '/telegram-games', label: 'فروشگاه حضوری تلگرام', icon: 'shop' },
   { to: '/sponsor-ads', label: 'تبلیغ اسپانسر', icon: 'star' },
